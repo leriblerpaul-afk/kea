@@ -50,5 +50,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/tests/supabase-mock.sql
           psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/schema.sql
           psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/schema.sql
-          psql -q -d kea -f supabase/tests/rls-test.sql | tee result.txt
+          psql -q -d kea -f supabase/tests/rls-test.sql 2>&1 | tee result.txt
           bash supabase/tests/check-results.sh result.txt
