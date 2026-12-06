@@ -90,7 +90,7 @@ npm i --no-save sharp && node scripts/generate-icons.mjs
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
    ```
-3. Le workflow **Release** construit l'APK et l'IPA (environ 15 et 25 minutes) et les attache
+3. Le workflow **Release** construit l'APK et l'IPA (environ 40 minutes pour le premier build Android, 25 pour l'iPhone) et les attache
    à une Release GitHub du même nom.
 4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone](docs/INSTALL-IPHONE.md).
 
