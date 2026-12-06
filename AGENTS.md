@@ -15,6 +15,16 @@ Interface entièrement en français.
 - Connexion Google par le navigateur (OAuth Supabase + lien `kea://`), pas de SDK Google natif : SideStore modifie
   l'identifiant de bundle iOS.
 
+## Données
+
+- Les écrans lisent la base locale via `useLiveQuery` (`src/data/hooks.ts`) et écrivent avec
+  `store.save` / `store.remove` (`src/data/local.ts`) : jamais d'appel direct à Supabase pour les
+  données synchronisées. Une nouvelle colonne se déclare dans `src/data/tables.ts` **et** dans
+  `supabase/schema.sql`.
+- Photos : `queuePhotos` / `deletePhoto` (`src/data/photos.ts`), jamais d'envoi direct au stockage.
+- La logique se teste sans téléphone : SQLite de Node (`src/data/__tests__/support/helpers.ts`),
+  SQL avec Postgres local (`supabase/tests/`).
+
 ## Commandes
 
 ```bash
