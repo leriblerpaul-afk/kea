@@ -39,7 +39,7 @@
       "expo-sharing",
       [
         "expo-image-picker",
-        { "photosPermission": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs." }
+        { "photosPermission": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.", "cameraPermission": "Kea a besoin de l'appareil photo pour prendre des photos de vos souvenirs.", "microphonePermission": false }
       ],
       [
         "expo-build-properties",

@@ -2,6 +2,8 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { useLiveQuery } from '@/data/hooks';
+import { pendingPhotoCount } from '@/data/photos';
 import { formatBytes, STORAGE_QUOTA_BYTES } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import { useColors } from '@/theme/ThemeProvider';
@@ -21,6 +23,7 @@ export function StorageCard() {
   const c = useColors();
   const [usage, setUsage] = useState<Usage | null>(null);
   const [offline, setOffline] = useState(false);
+  const pending = useLiveQuery(['memory_photos'], pendingPhotoCount, [], 0);
 
   useFocusEffect(
     useCallback(() => {
@@ -75,6 +78,11 @@ export function StorageCard() {
       ) : (
         <Text tone="muted">{offline ? 'Disponible avec une connexion internet.' : 'Calcul en cours…'}</Text>
       )}
+      {pending > 0 ? (
+        <Text variant="caption" tone="muted">
+          {pending} photo{pending > 1 ? 's' : ''} en attente d'envoi depuis ce téléphone.
+        </Text>
+      ) : null}
     </Card>
   );
 }

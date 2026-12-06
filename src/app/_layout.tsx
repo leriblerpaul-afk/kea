@@ -42,6 +42,7 @@ function RootStack() {
           <Stack.Screen name="creneaux" />
           <Stack.Screen name="envie" options={{ presentation: 'modal' }} />
           <Stack.Screen name="envie-faite" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="souvenir" />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />
       </Stack>
