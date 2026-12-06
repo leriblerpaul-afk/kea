@@ -1,0 +1,7 @@
+# Utilisé seulement si la fonction est déployée avec la CLI Supabase (sinon : docs/RAPPELS.md).
+project_id = "tandem"
+
+[functions.send-reminders]
+# Appelée par pg_cron sans jeton : la fonction n'envoie que les rappels dus,
+# ou une notification d'essai vers un abonnement déjà enregistré.
+verify_jwt = false

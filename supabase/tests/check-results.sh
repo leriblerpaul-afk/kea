@@ -20,6 +20,11 @@ expect evenements_vus_par_eve 0
 expect photos_vues_par_eve 0
 expect profils_vus_par_eve 1
 expect intrusions 0
+expect rappels 60,1440
+expect abonnements_alice 1
+expect abonnements_vus_par_eve 0
+expect rappels_invalides 0
+expect cles_protegees t
 expect tables_temps_reel 9
 expect keep_alive_ok t
 grep -q "Cet espace a déjà deux membres" "$f" || { echo "ÉCHEC : Ève a pu rejoindre l'espace"; exit 1; }

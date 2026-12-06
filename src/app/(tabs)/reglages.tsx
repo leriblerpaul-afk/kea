@@ -149,6 +149,7 @@ export default function ReglagesScreen() {
         <Text variant="subheading" accessibilityRole="header" style={{ marginTop: spacing.sm }}>
           Calendrier
         </Text>
+        {row('bell', 'Rappels et notifications', go('/rappels'))}
         {row('calendar', 'Catégories', go('/categories'))}
         {row('clock', 'Créneaux types de travail', go('/creneaux'))}
         {row('share', 'Exporter en .ics', () =>

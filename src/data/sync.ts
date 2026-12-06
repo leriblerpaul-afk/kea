@@ -55,6 +55,11 @@ export class SyncEngine {
   private again = false;
   private listeners = new Set<(s: SyncState) => void>();
   state: SyncState = { status: 'idle', pending: 0, lastSyncedAt: null, lastError: null };
+  /**
+   * Colonnes que le serveur ne connaît pas encore (schéma Supabase pas mis à jour) :
+   * on les retire de l'envoi au lieu de rejeter toute la ligne.
+   */
+  missingColumns = new Map<TableName, Set<string>>();
   /** Lignes rejetées définitivement (journal pour le débogage). */
   rejected: { table: TableName; rowId: string; error: string }[] = [];
 
@@ -120,15 +125,12 @@ export class SyncEngine {
         const table = groups[i].table;
         const batch = [];
         while (i < groups.length && groups[i].table === table) batch.push(groups[i++]);
-        const { data, error } = await this.remote.upsert(
-          table,
-          batch.map((g) => toRemoteRow(table, g.payload)),
-        );
+        const { data, error } = await this.upsert(table, batch.map((g) => g.payload));
         if (error) {
           if (!isPermanentError(error)) throw new Error(error.message);
           // Une ligne refusée ne doit pas bloquer les autres : on réessaie une par une.
           for (const g of batch) {
-            const single = await this.remote.upsert(table, [toRemoteRow(table, g.payload)]);
+            const single = await this.upsert(table, [g.payload]);
             if (single.error && !isPermanentError(single.error)) throw new Error(single.error.message);
             if (single.error) this.rejected.push({ table, rowId: g.rowId, error: single.error.message });
             await this.local.clearOutbox(g.ids);
@@ -139,6 +141,23 @@ export class SyncEngine {
           if (data) await this.local.applyRemote(table, data);
         }
       }
+    }
+  }
+
+  /** Envoi d'un paquet, en retirant les colonnes inconnues du serveur (erreur PGRST204). */
+  private async upsert(table: TableName, payloads: Record<string, unknown>[]) {
+    for (let attempt = 0; ; attempt++) {
+      const missing = this.missingColumns.get(table);
+      const rows = payloads.map((p) => {
+        const r = toRemoteRow(table, p);
+        if (missing) for (const c of missing) delete r[c];
+        return r;
+      });
+      const res = await this.remote.upsert(table, rows);
+      const column = res.error?.code === 'PGRST204' ? /'([a-z_]+)' column/.exec(res.error.message ?? '')?.[1] : undefined;
+      if (!column || attempt > 5 || column === 'id' || column === 'couple_id') return res;
+      if (!missing) this.missingColumns.set(table, new Set([column]));
+      else missing.add(column);
     }
   }
 

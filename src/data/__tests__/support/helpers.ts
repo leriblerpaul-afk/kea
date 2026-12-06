@@ -44,6 +44,8 @@ export class FakeServer {
   offline = false;
   /** Rejette les lignes dont le titre vaut cette valeur (simule une contrainte SQL). */
   rejectTitle: string | null = null;
+  /** Colonnes absentes du schéma serveur (simule un schema.sql pas encore relancé). */
+  unknownColumns = new Map<TableName, string[]>();
 
   tick(): string {
     this.clock += 1000;
@@ -60,6 +62,8 @@ export class FakeServer {
     return {
       upsert: async (table, rows) => {
         if (this.offline) return { data: null, error: offlineError };
+        const unknown = (this.unknownColumns.get(table) ?? []).find((c) => rows.some((r) => c in r));
+        if (unknown) return { data: null, error: { code: 'PGRST204', message: `Could not find the '${unknown}' column of '${table}' in the schema cache` } };
         if (rows.some((r) => r.title === this.rejectTitle)) {
           return { data: null, error: { code: '23514', message: 'violates check constraint' } };
         }

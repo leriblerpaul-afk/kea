@@ -581,3 +581,141 @@ begin
   end loop;
 end;
 $$;
+
+-- ---------------------------------------------------------------------
+-- 10. Rappels d'événements
+--     Android : programmés sur le téléphone. Web (iPhone) : la fonction
+--     send-reminders, lancée chaque minute par pg_cron, envoie des Web Push.
+-- ---------------------------------------------------------------------
+
+-- Minutes avant le début, ex. « 60,1440 » (voir src/lib/reminders.ts)
+alter table public.events add column if not exists reminders text;
+do $$
+begin
+  alter table public.events add constraint events_reminders_format
+    check (reminders is null or reminders ~ '^[0-9]{1,5}(,[0-9]{1,5}){0,19}$');
+exception when duplicate_object then null;
+end;
+$$;
+create index if not exists events_reminders_idx on public.events (start_at)
+  where reminders is not null and deleted_at is null;
+
+-- Abonnements Web Push (un par navigateur / iPhone)
+create table if not exists public.push_subscriptions (
+  endpoint   text primary key,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  couple_id  uuid not null references public.couples (id) on delete cascade,
+  p256dh     text not null,
+  auth       text not null,
+  user_agent text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_couple_idx on public.push_subscriptions (couple_id);
+drop trigger if exists set_updated_at on public.push_subscriptions;
+create trigger set_updated_at before insert or update on public.push_subscriptions
+  for each row execute function public.set_updated_at();
+
+alter table public.push_subscriptions enable row level security;
+drop policy if exists "mes abonnements" on public.push_subscriptions;
+create policy "mes abonnements" on public.push_subscriptions
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and public.is_couple_member(couple_id));
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
+
+-- Rappels déjà envoyés (évite les doublons) : réservé au serveur
+create table if not exists public.reminder_log (
+  event_id uuid not null references public.events (id) on delete cascade,
+  minutes  integer not null,
+  due_at   timestamptz not null,
+  sent_at  timestamptz not null default now(),
+  primary key (event_id, minutes, due_at)
+);
+alter table public.reminder_log enable row level security;
+revoke all on public.reminder_log from anon, authenticated;
+
+-- Clés VAPID (signature des Web Push), créées par la fonction au premier lancement
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create table if not exists private.push_keys (
+  id          integer primary key default 1 check (id = 1),
+  public_key  text not null, -- clé publique brute en base64url (côté navigateur)
+  private_key text not null, -- paire complète au format JWK (JSON)
+  created_at  timestamptz not null default now()
+);
+
+create or replace function public.vapid_public_key()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public_key from private.push_keys where id = 1;
+$$;
+revoke all on function public.vapid_public_key() from public, anon;
+grant execute on function public.vapid_public_key() to authenticated;
+
+create or replace function public.vapid_keys()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private_key from private.push_keys where id = 1;
+$$;
+revoke all on function public.vapid_keys() from public, anon, authenticated;
+grant execute on function public.vapid_keys() to service_role;
+
+-- Enregistre les clés si aucune n'existe ; renvoie celles qui sont gardées.
+create or replace function public.store_vapid_keys(pub text, priv text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into private.push_keys (id, public_key, private_key) values (1, pub, priv)
+  on conflict (id) do nothing;
+  return (select private_key from private.push_keys where id = 1);
+end;
+$$;
+revoke all on function public.store_vapid_keys(text, text) from public, anon, authenticated;
+grant execute on function public.store_vapid_keys(text, text) to service_role;
+
+-- Tâche planifiée : appelle la fonction send-reminders chaque minute.
+do $$
+begin
+  create extension if not exists pg_cron;
+  create schema if not exists extensions;
+  create extension if not exists pg_net with schema extensions;
+exception when others then
+  raise warning 'pg_cron / pg_net indisponibles (%) : activez-les dans Database › Extensions', sqlerrm;
+end;
+$$;
+
+create or replace function public.schedule_reminders(fn_url text)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if fn_url !~ '^https://[a-z0-9]+\.supabase\.co/functions/v1/send-reminders$' then
+    raise exception 'URL de fonction inattendue : %', fn_url;
+  end if;
+  perform cron.unschedule(jobid) from cron.job where jobname = 'tandem-reminders';
+  perform cron.schedule(
+    'tandem-reminders',
+    '* * * * *',
+    format(
+      'select net.http_post(url := %L, body := ''{}''::jsonb, headers := ''{"Content-Type": "application/json"}''::jsonb, timeout_milliseconds := 25000)',
+      fn_url
+    )
+  );
+end;
+$$;
+revoke all on function public.schedule_reminders(text) from public, anon, authenticated;
+grant execute on function public.schedule_reminders(text) to service_role;

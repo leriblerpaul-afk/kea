@@ -52,3 +52,17 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/schema.sql
           psql -q -d kea -f supabase/tests/rls-test.sql 2>&1 | tee result.txt
           bash supabase/tests/check-results.sh result.txt
+
+  rappels-serveur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Fonction send-reminders (typage + tests, dont le chiffrement Web Push)
+        working-directory: supabase/functions/send-reminders
+        run: |
+          deno check index.ts
+          deno test -A index_test.ts

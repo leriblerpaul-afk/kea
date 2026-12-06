@@ -148,3 +148,33 @@ describe('coalesceOutbox', () => {
     ]);
   });
 });
+
+describe('nouvelle colonne pas encore créée sur Supabase', () => {
+  it("envoie quand même l'événement, sans la colonne inconnue (aucune perte)", async () => {
+    const server = new FakeServer();
+    server.unknownColumns.set('events', ['reminders']);
+    const alice = await device(server, ALICE);
+    await alice.local.save('events', [
+      { id: 'e1', title: 'Dentiste', start_at: '2026-12-10T08:00:00Z', end_at: '2026-12-10T09:00:00Z', visibility: 'shared', reminders: '60' },
+    ]);
+    await alice.engine.sync();
+    expect(alice.engine.state.status).toBe('idle');
+    expect(alice.engine.rejected).toEqual([]);
+    expect(server.table('events').get('e1')).toMatchObject({ title: 'Dentiste' });
+    expect(server.table('events').get('e1')).not.toHaveProperty('reminders');
+    expect(alice.engine.state.pending).toBe(0);
+  });
+});
+
+describe('base locale d’une version précédente', () => {
+  it('ajoute les nouvelles colonnes sans toucher aux données', async () => {
+    const db = memoryDb();
+    await db.exec(`CREATE TABLE events (id TEXT PRIMARY KEY NOT NULL, couple_id TEXT, title TEXT, start_at TEXT, end_at TEXT, deleted_at TEXT)`);
+    await db.run(`INSERT INTO events (id, couple_id, title, start_at, end_at) VALUES ('old', ?, 'Ciné', '2026-12-01T20:00:00Z', '2026-12-01T22:00:00Z')`, [COUPLE]);
+    const local = new LocalStore(db, COUPLE, ALICE);
+    await local.migrate();
+    expect(await local.get('events', 'old')).toMatchObject({ title: 'Ciné', reminders: null });
+    await local.save('events', [{ id: 'old', reminders: '1440' }]);
+    expect(await local.get('events', 'old')).toMatchObject({ title: 'Ciné', reminders: '1440' });
+  });
+});

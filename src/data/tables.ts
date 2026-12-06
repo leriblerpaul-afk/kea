@@ -49,6 +49,7 @@ export const TABLES = {
     shift_template_id: 'text',
     batch_id: 'text',
     wish_id: 'text',
+    reminders: 'text', // minutes avant le début, « 60,1440 » (src/lib/reminders.ts)
   },
   memories: { ...COMMON, wish_id: 'text', notes: 'text', happened_on: 'text' },
   memory_photos: {

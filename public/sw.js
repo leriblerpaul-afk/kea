@@ -2,7 +2,7 @@
  * - Pages : réseau d'abord (pour recevoir les mises à jour), copie en cache si hors ligne.
  * - Fichiers de l'app (noms avec empreinte) : cache d'abord.
  * - Supabase et les photos (autres domaines) : jamais interceptés. */
-const CACHE = 'tandem-v2';
+const CACHE = 'tandem-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/sqljs/sql-wasm.js', '/sqljs/sql-wasm.wasm', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -53,5 +53,41 @@ self.addEventListener('fetch', (event) => {
           return res;
         }),
     ),
+  );
+});
+
+/* Rappels envoyés par le serveur (Web Push) : affichés même app fermée. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: 'Tandem', body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Tandem', {
+      body: data.body || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag || undefined,
+      data: { url: data.url || '/calendrier' },
+    }),
+  );
+});
+
+/* Toucher la notification ouvre Tandem sur l'événement. */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/calendrier';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) {
+          client.navigate(url).catch(() => {});
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
   );
 });
