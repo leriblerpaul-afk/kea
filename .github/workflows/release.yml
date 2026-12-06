@@ -52,7 +52,7 @@ jobs:
     needs: version
     if: needs.version.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       KEA_VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -100,7 +100,8 @@ jobs:
   ios:
     needs: version
     if: needs.version.outputs.ios == 'true'
-    runs-on: macos-15
+    # Expo SDK 58 demande Swift 6.2, donc Xcode 26 : image macOS 26.
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       KEA_VERSION: ${{ needs.version.outputs.version }}
@@ -117,8 +118,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ios/Pods
-          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
-          restore-keys: pods-${{ runner.os }}-
+          key: pods-macos26-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: pods-macos26-
       - name: Installer les pods
         run: cd ios && pod install
       - name: Compiler (sans signature)
