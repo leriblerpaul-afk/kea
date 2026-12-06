@@ -23,7 +23,7 @@ permissions:
 
 env:
   EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
   KEA_BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:

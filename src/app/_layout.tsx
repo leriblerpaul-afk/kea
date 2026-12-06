@@ -5,20 +5,37 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootStack() {
   const { theme } = useTheme();
+  const { session, loading, profile } = useAuth();
+  const signedIn = !!session;
+  const hasCouple = !!profile?.couple_id;
+
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
+    if (!loading) SplashScreen.hideAsync().catch(() => {});
+  }, [loading]);
+
+  if (loading) return null;
+
   return (
     <>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="connexion" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !hasCouple}>
+          <Stack.Screen name="couple" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && hasCouple}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Screen name="auth/callback" />
       </Stack>
     </>
   );
@@ -29,7 +46,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <RootStack />
+          <AuthProvider>
+            <RootStack />
+          </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

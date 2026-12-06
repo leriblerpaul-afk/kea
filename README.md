@@ -3,8 +3,14 @@
 Application mobile pour deux : un **calendrier partagé** synchronisé en direct et la liste
 **« 10 000 choses à faire »** avec ses souvenirs. Android et iPhone, 100 % gratuite.
 
-> État : étape 1 (socle de l'app, thèmes, navigation, mascotte) et étape 2 (builds GitHub Actions).
-> Le plan complet est dans le document d'architecture du projet.
+> État : socle de l'app, builds GitHub Actions, Supabase (schéma, connexion Google, espace couple).
+> Prochaines étapes : hors ligne et synchro, calendrier, 10 000 choses à faire, souvenirs.
+
+## Mise en route
+
+1. [Configurer Supabase et la connexion Google](docs/SUPABASE.md)
+2. [Configurer les secrets GitHub](docs/SECRETS.md) (keystore Android + clés Supabase)
+3. Publier une version (ci-dessous), puis l'installer : [Android](docs/INSTALL-ANDROID.md) · iPhone (guide à venir)
 
 ## Pile technique
 
@@ -24,7 +30,10 @@ src/
     (tabs)/         les 4 onglets : calendrier, envies, souvenirs, reglages
   components/       mascotte, icônes, barre d'onglets
     ui/             briques visuelles : Text, Button, Card, Screen, EmptyState
+  lib/              Supabase, connexion Google, formatage, erreurs
+  providers/        session, profil et espace couple
   theme/            les 5 thèmes et le calcul de contraste
+supabase/           schema.sql (tables, RLS, bucket photos) et ses tests
 plugins/            plugins Expo (signature de l'APK release)
 assets/svg/         mascotte kea en SVG (source des icônes)
 scripts/            génération des icônes
@@ -67,6 +76,8 @@ Pour économiser les minutes macOS (le quota gratuit les compte 10 fois), on peu
 
 ## Supabase et mise en pause
 
-Le projet Supabase gratuit se met en pause après 7 jours sans activité. Le workflow
-**Supabase anti-pause** appelle la base tous les 3 jours pour l'éviter. Détails à venir dans
-`docs/SUPABASE.md` (étape 3).
+Le projet Supabase gratuit se met en pause après 7 jours de faible activité. Le workflow
+**Supabase anti-pause** appelle la base tous les 3 jours pour l'éviter. Détails dans
+[docs/SUPABASE.md](docs/SUPABASE.md#5-mise-en-pause-après-7-jours-dinactivité).
+
+Pour un build local, copiez `.env.example` en `.env.local` et renseignez l'URL et la clé publique.

@@ -1,19 +1,72 @@
 import * as Haptics from 'expo-haptics';
-import { Pressable, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 
+import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
+import { StorageCard } from '@/components/StorageCard';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { signOut } from '@/lib/auth';
+import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, THEME_ORDER, THEMES } from '@/theme/themes';
 
 export default function ReglagesScreen() {
   const { theme, setThemeId } = useTheme();
+  const { profile, partner, couple, updateProfile } = useAuth();
   const c = theme.colors;
 
   return (
     <Screen title="Réglages">
+      <Card style={{ gap: spacing.md }}>
+        <Text variant="subheading" accessibilityRole="header">
+          {couple?.name ?? 'Notre espace'}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flexDirection: 'row' }}>
+            <Avatar name={profile?.display_name} url={profile?.avatar_url} size={44} />
+            <View style={{ marginLeft: -12 }}>
+              <Avatar name={partner?.display_name} url={partner?.avatar_url} size={44} color={c.primary} />
+            </View>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="label">
+              {profile?.display_name || 'Moi'}
+              {partner ? ` et ${partner.display_name || 'ma moitié'}` : ''}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {partner ? 'Tout est partagé entre vous deux.' : "En attente de l'autre téléphone."}
+            </Text>
+          </View>
+        </View>
+        {couple && !partner ? (
+          <View style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceAlt }}>
+            <Text variant="caption" tone="muted">
+              Code d'invitation à saisir sur l'autre téléphone
+            </Text>
+            <Text
+              variant="title"
+              center
+              selectable
+              accessibilityLabel={`Code ${couple.invite_code.split('').join(' ')}`}
+              style={{ letterSpacing: 8 }}>
+              {couple.invite_code}
+            </Text>
+            <Button
+              title="Envoyer le code"
+              kind="secondary"
+              small
+              icon={<Icon name="share" color={c.text} size={18} />}
+              onPress={() =>
+                Share.share({ message: `Rejoins-moi sur Kea avec le code ${couple.invite_code}` }).catch(() => {})
+              }
+            />
+          </View>
+        ) : null}
+      </Card>
+
       <Card style={{ gap: spacing.md }}>
         <Text variant="subheading" accessibilityRole="header">
           Thème
@@ -34,6 +87,7 @@ export default function ReglagesScreen() {
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
                   setThemeId(id);
+                  updateProfile({ theme: id }).catch(() => {});
                 }}
                 style={{
                   flexDirection: 'row',
@@ -73,6 +127,10 @@ export default function ReglagesScreen() {
           })}
         </View>
       </Card>
+
+      <StorageCard />
+
+      <Button title="Se déconnecter" kind="ghost" onPress={() => signOut()} />
     </Screen>
   );
 }

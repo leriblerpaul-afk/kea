@@ -9,9 +9,9 @@ Dans le dépôt : **Settings › Secrets and variables › Actions › New repos
 | `ANDROID_KEY_ALIAS` | Alias de la clé, par exemple `kea` | Release (Android) |
 | `ANDROID_KEY_PASSWORD` | Mot de passe de la clé (souvent le même que celui du keystore) | Release (Android) |
 | `SUPABASE_URL` | URL du projet Supabase, ex. `https://abcd1234.supabase.co` | Release, anti-pause |
-| `SUPABASE_ANON_KEY` | Clé publique `anon` du projet Supabase | Release, anti-pause |
+| `SUPABASE_PUBLISHABLE_KEY` | Clé publique du projet (`sb_publishable_…`, ou l'ancienne clé `anon`), dans Supabase › Settings › API Keys | Release, anti-pause |
 
-Les deux secrets Supabase seront créés à l'étape 3. Tant qu'ils sont absents, l'app se construit
+Les deux secrets Supabase s'obtiennent en suivant [SUPABASE.md](SUPABASE.md). Tant qu'ils sont absents, l'app se construit
 mais ne peut pas se connecter.
 
 ## Créer le keystore Android (une seule fois)
