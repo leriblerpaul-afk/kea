@@ -75,7 +75,14 @@ export class LocalStore {
         last_error TEXT
       );
     `);
-    for (const t of TABLE_ORDER) await this.db.exec(createTableSql(t));
+    for (const t of TABLE_ORDER) {
+      await this.db.exec(createTableSql(t));
+      // Colonnes ajoutées par une version plus récente de l'app (ex. events.reminders)
+      const existing = new Set((await this.db.all<{ name: string }>(`PRAGMA table_info(${t})`)).map((c) => c.name));
+      for (const [name, type] of Object.entries(TABLES[t])) {
+        if (!existing.has(name)) await this.db.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${type === 'text' ? 'TEXT' : 'INTEGER'}`);
+      }
+    }
     await this.db.exec(`
       CREATE INDEX IF NOT EXISTS events_start_idx ON events (start_at);
       CREATE INDEX IF NOT EXISTS events_batch_idx ON events (batch_id);

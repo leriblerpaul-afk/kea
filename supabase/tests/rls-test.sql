@@ -32,6 +32,15 @@ insert into public.events (id, couple_id, title, start_at, end_at, created_by)
          '00000000-0000-0000-0000-00000000000b'
   on conflict (id) do update set title = excluded.title, end_at = excluded.end_at;
 select title from public.events;
+-- Rappels : Alice règle 1 h et 1 jour avant, et abonne son navigateur aux Web Push
+update public.events set reminders = '60,1440' where id = '11111111-1111-1111-1111-111111111111';
+select reminders as rappels from public.events where id = '11111111-1111-1111-1111-111111111111';
+insert into public.push_subscriptions (endpoint, couple_id, p256dh, auth)
+  select 'https://web.push.apple.com/abc', public.my_couple_id(), 'p', 'a';
+select count(*) as abonnements_alice from public.push_subscriptions;
+\set ON_ERROR_STOP 0
+update public.events set reminders = 'demain' where id = '11111111-1111-1111-1111-111111111111';
+\set ON_ERROR_STOP 1
 
 -- Photo dans le dossier du couple
 insert into storage.objects (bucket_id, name, metadata)
@@ -44,14 +53,20 @@ select count(*) as envies_vues_par_eve from public.wishes;
 select count(*) as evenements_vus_par_eve from public.events;
 select count(*) as photos_vues_par_eve from storage.objects;
 select count(*) as profils_vus_par_eve from public.profiles;
+select count(*) as abonnements_vus_par_eve from public.push_subscriptions;
 \set ON_ERROR_STOP 0
 select public.join_couple(:'invite_code');
 update public.profiles set couple_id = (select id from public.couples limit 1) where id = auth.uid();
 insert into public.wishes (couple_id, title) select id, 'Intrusion' from public.couples;
+insert into public.push_subscriptions (endpoint, couple_id, p256dh, auth, user_id) select 'https://x/eve', id, 'p', 'a', '00000000-0000-0000-0000-00000000000a' from public.couples;
 insert into storage.objects (bucket_id, name, metadata) values ('photos', 'xxx/p.jpg', '{}');
 \set ON_ERROR_STOP 1
 reset role;
 select count(*) as intrusions from public.wishes where title = 'Intrusion';
+select count(*) as rappels_invalides from public.events where reminders = 'demain';
+select not has_function_privilege('authenticated', 'public.vapid_keys()', 'execute')
+   and not has_function_privilege('authenticated', 'public.store_vapid_keys(text, text)', 'execute')
+   and not has_function_privilege('authenticated', 'public.schedule_reminders(text)', 'execute') as cles_protegees;
 select count(*) as tables_temps_reel from pg_publication_tables where pubname = 'supabase_realtime';
 set role anon;
 select public.keep_alive() is not null as keep_alive_ok;

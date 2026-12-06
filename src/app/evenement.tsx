@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMembers } from '@/components/calendar/useCalendar';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
+import { ReminderPicker } from '@/components/ReminderPicker';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
@@ -19,6 +20,8 @@ import type { CalendarEvent, Wish } from '@/data/tables';
 import { allWishes, markWishDone } from '@/data/wishes';
 import { addDays, allDayRange, formatLongDate, fromKey, startOfDay, toKey } from '@/lib/dates';
 import { newId } from '@/lib/id';
+import { getDefaultReminders } from '@/lib/reminderPrefs';
+import { parseReminders, serializeReminders } from '@/lib/reminders';
 import { readableTextOn } from '@/theme/contrast';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
@@ -50,6 +53,7 @@ export default function EvenementScreen() {
   const [categoryChoice, setCategoryId] = useState<string | null | undefined>(undefined);
   const [visibility, setVisibility] = useState<'shared' | 'personal'>('shared');
   const [notes, setNotes] = useState('');
+  const [reminders, setReminders] = useState<number[]>(() => (editingId ? [] : getDefaultReminders()));
   const [wishId, setWishId] = useState<string | null>(null);
   const [wishSearch, setWishSearch] = useState('');
   const [showWishes, setShowWishes] = useState(false);
@@ -69,6 +73,7 @@ export default function EvenementScreen() {
       setCategoryId(ev.category_id);
       setVisibility(ev.visibility);
       setNotes(ev.notes ?? '');
+      setReminders(parseReminders(ev.reminders));
       setWishId(ev.wish_id);
       setLoaded(true);
     });
@@ -104,6 +109,7 @@ export default function EvenementScreen() {
           visibility,
           owner_id: original?.owner_id ?? meId,
           wish_id: wishId,
+          reminders: serializeReminders(reminders),
           // modifier à la main un créneau le détache de son lot
           batch_id: original?.batch_id && original.start_at !== range.start.toISOString() ? null : original?.batch_id ?? null,
         },
@@ -298,6 +304,19 @@ export default function EvenementScreen() {
           ) : (
             <Button title="Lier à une envie" kind="secondary" small onPress={() => setShowWishes(true)} />
           )}
+        </Card>
+
+        <Card style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Icon name="bell" color={c.primary} size={20} />
+            <Text variant="label" style={{ flex: 1 }}>
+              Rappels
+            </Text>
+            <Text variant="caption" tone="muted">
+              {visibility === 'personal' ? 'pour toi seulement' : 'pour vous deux'}
+            </Text>
+          </View>
+          <ReminderPicker value={reminders} onChange={setReminders} allDay={allDay} />
         </Card>
 
         <TextField label="Notes" value={notes} onChangeText={setNotes} multiline style={{ minHeight: 90, textAlignVertical: 'top' }} />

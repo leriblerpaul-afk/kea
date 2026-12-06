@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfettiHost } from '@/components/Confetti';
 import { DataProvider } from '@/data/DataProvider';
+import { onReminderOpened } from '@/lib/notifications';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -21,6 +22,12 @@ function RootStack() {
   useEffect(() => {
     if (!loading) SplashScreen.hideAsync().catch(() => {});
   }, [loading]);
+
+  // Toucher un rappel ouvre l'événement
+  useEffect(() => {
+    if (!signedIn || !hasCouple) return;
+    return onReminderOpened((url) => router.push(url as never));
+  }, [signedIn, hasCouple]);
 
   if (loading) return null;
 

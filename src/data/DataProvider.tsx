@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
 
+import { syncReminders } from '@/lib/notifications';
 import { clearLocalPhotos } from '@/lib/photoFiles';
 
 import { alignCategories } from './categories';
@@ -102,6 +103,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
       interval = setInterval(() => syncAll(), PERIODIC_MS);
     })();
 
+    // Rappels programmés sur le téléphone (Android) : suivis à chaque changement d'événements
+    let reminderTimer: ReturnType<typeof setTimeout> | null = null;
+    const planReminders = () => {
+      if (reminderTimer) clearTimeout(reminderTimer);
+      reminderTimer = setTimeout(() => syncReminders(store, userId).catch(() => {}), 1500);
+    };
+    planReminders();
+    const unsubReminders = store.subscribe((tables) => {
+      if (tables.has('events')) planReminders();
+    });
+
     // Envoi rapide après chaque modification locale
     const unsubStore = store.subscribe(() => {
       engine.refreshPending().catch(() => {});
@@ -122,6 +134,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       stopRealtime?.();
       if (interval) clearInterval(interval);
       unsubStore();
+      unsubReminders();
+      if (reminderTimer) clearTimeout(reminderTimer);
       unsubNet();
       appSub.remove();
     };

@@ -20,7 +20,8 @@ export type IconName =
   | 'pin'
   | 'clock'
   | 'share'
-  | 'link';
+  | 'link'
+  | 'bell';
 
 interface IconProps {
   name: IconName;
@@ -103,6 +104,12 @@ export function Icon({ name, size = 24, color, strokeWidth = 2 }: IconProps) {
         <>
           <Circle cx="12" cy="12" r="9" {...p} />
           <Path d="M12 7v5l3 2" {...p} />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <Path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 6 2 7H4c.5-1 2-3 2-7z" {...p} />
+          <Path d="M10 20a2 2 0 0 0 4 0" {...p} />
         </>
       )}
       {name === 'share' && <Path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" {...p} />}
