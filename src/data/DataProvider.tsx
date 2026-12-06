@@ -4,8 +4,13 @@ import { AppState } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
 
+import { clearLocalPhotos } from '@/lib/photoFiles';
+
 import { openExpoDb } from './expoSql';
 import { LocalStore } from './local';
+import { supabasePhotoRemote } from './photoRemote';
+import { processPhotoQueue } from './photos';
+import { clearPhotoUrls } from './photoUrls';
 import { subscribeRealtime, supabaseRemote } from './supabaseRemote';
 import { SyncEngine, type SyncState } from './sync';
 
@@ -52,16 +57,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
     let stopRealtime: (() => void) | null = null;
     let interval: ReturnType<typeof setInterval> | null = null;
     let disposed = false;
+    // Les fichiers photo partent d'abord, puis les données (dont les lignes des photos envoyées).
+    const syncAll = async () => {
+      await processPhotoQueue(store, supabasePhotoRemote).catch(() => {});
+      await engine.sync();
+    };
 
     (async () => {
       const previous = await store.getMeta('couple_id');
-      if (previous && previous !== coupleId) await store.reset();
+      if (previous && previous !== coupleId) {
+        await store.reset();
+        clearLocalPhotos();
+        clearPhotoUrls();
+      }
       await store.setMeta('couple_id', coupleId);
       store.setAccount(coupleId, userId);
       if (disposed) return;
 
       await engine.refreshPending();
-      engine.sync();
+      syncAll();
 
       stopRealtime = subscribeRealtime(
         coupleId,
@@ -70,25 +84,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
         },
         (connected) => {
           // À la (re)connexion du temps réel, on rattrape ce qui a pu être manqué.
-          if (connected) engine.sync();
+          if (connected) syncAll();
         },
       );
-      interval = setInterval(() => engine.sync(), PERIODIC_MS);
+      interval = setInterval(() => syncAll(), PERIODIC_MS);
     })();
 
     // Envoi rapide après chaque modification locale
     const unsubStore = store.subscribe(() => {
       engine.refreshPending().catch(() => {});
       if (debounce.current) clearTimeout(debounce.current);
-      debounce.current = setTimeout(() => engine.sync(), 600);
+      debounce.current = setTimeout(() => syncAll(), 600);
     });
     // Retour du réseau
     const unsubNet = NetInfo.addEventListener((s) => {
-      if (s.isConnected && s.isInternetReachable !== false) engine.sync();
+      if (s.isConnected && s.isInternetReachable !== false) syncAll();
     });
     // Retour au premier plan
     const appSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') engine.sync();
+      if (state === 'active') syncAll();
     });
 
     return () => {
@@ -106,6 +120,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (ctx && !session) {
       ctx.store.setAccount(null, null);
       ctx.store.reset().catch(() => {});
+      clearLocalPhotos();
+      clearPhotoUrls();
     }
   }, [ctx, session]);
 

@@ -59,6 +59,21 @@ export class LocalStore {
         created_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS outbox_row_idx ON outbox (table_name, row_id);
+      -- File locale des photos : envois de fichiers (op 'upload') et suppressions (op 'delete') à faire
+      CREATE TABLE IF NOT EXISTS photo_queue (
+        id TEXT PRIMARY KEY NOT NULL,
+        op TEXT NOT NULL,
+        memory_id TEXT,
+        storage_path TEXT NOT NULL,
+        local_uri TEXT,
+        size_bytes INTEGER,
+        width INTEGER,
+        height INTEGER,
+        sort_order INTEGER,
+        created_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT
+      );
     `);
     for (const t of TABLE_ORDER) await this.db.exec(createTableSql(t));
     await this.db.exec(`
@@ -210,6 +225,7 @@ export class LocalStore {
     await this.db.transaction(async () => {
       for (const t of TABLE_ORDER) await this.db.run(`DELETE FROM ${t}`);
       await this.db.run('DELETE FROM outbox');
+      await this.db.run('DELETE FROM photo_queue');
       await this.db.run('DELETE FROM meta WHERE key <> ?', ['schema_version']);
     });
     this.notify(TABLE_ORDER);
