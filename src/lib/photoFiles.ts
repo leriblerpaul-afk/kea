@@ -18,6 +18,13 @@ function localFile(id: string): File {
   return new File(photoDir(), `${id}.jpg`);
 }
 
+/** Contenu d'une photo locale, pour l'envoi au stockage. */
+export async function readLocalPhoto(localUri: string): Promise<Uint8Array> {
+  const file = new File(localUri);
+  if (!file.exists) throw new Error('Fichier local introuvable');
+  return file.bytes();
+}
+
 /** URI locale d'une photo si elle est sur ce téléphone. */
 export function localPhotoUri(id: string): string | null {
   try {

@@ -1,5 +1,4 @@
-import { File } from 'expo-file-system';
-
+import { readLocalPhoto } from '@/lib/photoFiles';
 import { supabase } from '@/lib/supabase';
 
 import { PhotoRemoteError, type PhotoRemote } from './photos';
@@ -19,9 +18,12 @@ function wrap(error: unknown): PhotoRemoteError {
 /** Stockage Supabase réel (bucket privé « photos »). */
 export const supabasePhotoRemote: PhotoRemote = {
   async upload(storagePath, localUri) {
-    const file = new File(localUri);
-    if (!file.exists) throw new PhotoRemoteError('Fichier local introuvable', true);
-    const bytes = await file.bytes();
+    let bytes: Uint8Array | Blob;
+    try {
+      bytes = await readLocalPhoto(localUri);
+    } catch {
+      throw new PhotoRemoteError('Fichier local introuvable', true);
+    }
     const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(storagePath, bytes, { contentType: 'image/jpeg', upsert: true });
     if (error) throw wrap(error);
   },

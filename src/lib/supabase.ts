@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { Storage } from 'expo-sqlite/kv-store';
+import { Storage } from '@/lib/kv';
 import { AppState } from 'react-native';
 
 import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from './env';

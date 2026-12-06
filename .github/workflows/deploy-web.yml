@@ -1,0 +1,45 @@
+# Version web de Kea (pour l'iPhone, à ajouter à l'écran d'accueil depuis Safari).
+# Construite et publiée gratuitement sur Cloudflare Pages à chaque modification de main :
+# les mises à jour arrivent toutes seules, il suffit de rouvrir l'app.
+name: Web app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: kea-app
+    steps:
+      - name: Vérifier les secrets
+        run: |
+          missing=0
+          [[ "$EXPO_PUBLIC_SUPABASE_URL" == https://* ]] || { echo "::error::Secret SUPABASE_URL manquant"; missing=1; }
+          [ ${#EXPO_PUBLIC_SUPABASE_KEY} -ge 20 ] || { echo "::error::Secret SUPABASE_PUBLISHABLE_KEY manquant"; missing=1; }
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Secret CLOUDFLARE_API_TOKEN manquant (voir docs/WEB.md)"; missing=1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID manquant (voir docs/WEB.md)"; missing=1; }
+          exit $missing
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Construire la version web
+        run: npx expo export --platform web --output-dir dist
+      - name: Créer le projet Cloudflare Pages (la première fois)
+        run: npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main || true
+      - name: Publier
+        run: npx --yes wrangler@4 pages deploy dist --project-name "$PROJECT" --branch main --commit-dirty=true
