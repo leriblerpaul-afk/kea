@@ -8,7 +8,7 @@ import { budgetLabel, pickRandom } from '@/lib/wishFilters';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 
-import { Mascot } from '../Mascot';
+import { Logo } from '../Logo';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
 
@@ -74,10 +74,10 @@ export function SurpriseModal({ visible, wishes, categoryById, onClose, onOpen }
       <Pressable onPress={rolling ? undefined : onClose} style={{ flex: 1, backgroundColor: '#000000AA', justifyContent: 'center', padding: spacing.xl }} accessibilityLabel="Fermer">
         <Animated.View entering={ZoomIn.springify().damping(14)} style={{ backgroundColor: c.surface, borderRadius: radius.xl, padding: spacing.xl, alignItems: 'center', gap: spacing.md }}>
           <Animated.View style={mascot}>
-            <Mascot size={110} mood={rolling ? 'curious' : 'happy'} />
+            <Logo size={110} />
           </Animated.View>
           <Text variant="caption" tone="muted">
-            {rolling ? 'Le kea réfléchit…' : 'Et si vous faisiez…'}
+            {rolling ? 'On tire au sort…' : 'Et si vous faisiez…'}
           </Text>
           <Animated.View style={[{ minHeight: 96, justifyContent: 'center', alignItems: 'center' }, card]} accessibilityLiveRegion="polite">
             {current ? (

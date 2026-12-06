@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Mascot, type MascotMood } from '@/components/Mascot';
+import { Logo } from '@/components/Logo';
 import { spacing } from '@/theme/themes';
 
 import { Text } from './Text';
@@ -18,12 +18,11 @@ import { Text } from './Text';
 interface EmptyStateProps {
   title: string;
   message?: string;
-  mood?: MascotMood;
   action?: ReactNode;
 }
 
 /** Écran vide avec la mascotte qui se balance doucement. */
-export function EmptyState({ title, message, mood = 'curious', action }: EmptyStateProps) {
+export function EmptyState({ title, message, action }: EmptyStateProps) {
   const tilt = useSharedValue(0);
   useEffect(() => {
     tilt.set(
@@ -42,7 +41,7 @@ export function EmptyState({ title, message, mood = 'curious', action }: EmptySt
   return (
     <Animated.View entering={FadeInDown.duration(400)} style={{ alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.md }}>
       <Animated.View style={sway}>
-        <Mascot size={150} mood={mood} />
+        <Logo size={150} />
       </Animated.View>
       <Text variant="heading" center>
         {title}

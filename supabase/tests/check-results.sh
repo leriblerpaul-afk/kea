@@ -9,7 +9,7 @@ expect() { # expect <libellé> <valeur>
   echo "ok $1 = $2"
 }
 expect code_valide t
-expect categories_evt 6
+expect categories_evt 10
 expect categories_envies 9
 expect envies 51
 expect creneaux 4

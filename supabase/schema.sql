@@ -1,5 +1,5 @@
 -- =====================================================================
--- Kea : schéma complet Supabase
+-- Tandem : schéma complet Supabase
 -- À coller tel quel dans Supabase > SQL Editor > New query > Run.
 -- Le script peut être relancé : il ne casse pas les données existantes.
 -- =====================================================================
@@ -305,13 +305,9 @@ declare
   c_fetes uuid := gen_random_uuid();
   c_famille uuid := gen_random_uuid();
 begin
+  -- Catégories du calendrier : Travail + les mêmes que les envies (même id, voir src/data/categories.ts).
   insert into public.event_categories (couple_id, name, color, sort_order, is_default) values
-    (target, 'Travail',                '#4A6FA5', 0, true),
-    (target, 'Activités extérieures',  '#4F8A3C', 1, true),
-    (target, 'Activités intérieures',  '#C9822B', 2, true),
-    (target, 'RDV perso',              '#9C5BA5', 3, true),
-    (target, 'Vacances',               '#E2B33C', 4, true),
-    (target, 'Divers',                 '#7A7F87', 5, true);
+    (target, 'Travail', '#4A6FA5', 0, true);
 
   insert into public.shift_templates (couple_id, name, start_time, end_time, color, sort_order) values
     (target, 'Matin',   '06:00', '14:00', '#E8A33D', 0),
@@ -329,6 +325,17 @@ begin
     (c_creatif,   target, 'Créatif & apprentissages',  '🎨', 6),
     (c_fetes,     target, 'Fêtes & traditions',        '🎉', 7),
     (c_famille,   target, 'Nous deux & famille',       '💞', 8);
+
+  insert into public.event_categories (id, couple_id, name, color, sort_order) values
+    (c_voyages,   target, 'Voyages',                   '#E2B33C', 1),
+    (c_nature,    target, 'Sorties & nature',          '#4F8A3C', 2),
+    (c_sport,     target, 'Sport & sensations',        '#C0392B', 3),
+    (c_restos,    target, 'Restos & bars',             '#D35400', 4),
+    (c_culture,   target, 'Culture & visites',         '#9C5BA5', 5),
+    (c_cocooning, target, 'Soirées cocooning & jeux',  '#8D6E63', 6),
+    (c_creatif,   target, 'Créatif & apprentissages',  '#00727E', 7),
+    (c_fetes,     target, 'Fêtes & traditions',        '#E7A6BA', 8),
+    (c_famille,   target, 'Nous deux & famille',       '#E74C3C', 9);
 
   insert into public.wishes (couple_id, category_id, title, location, budget) values
     -- Voyages

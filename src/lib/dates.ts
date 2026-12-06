@@ -1,5 +1,5 @@
 /**
- * Outils de dates en heure locale du téléphone (Europe/Paris pour Kea).
+ * Outils de dates en heure locale du téléphone (Europe/Paris pour Tandem).
  * Noms français écrits en dur : pas de dépendance à Intl, dont la prise en charge varie selon les moteurs JS.
  */
 

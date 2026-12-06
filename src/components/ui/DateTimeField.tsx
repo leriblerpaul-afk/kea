@@ -13,10 +13,11 @@ interface DateTimeFieldProps {
   mode: 'date' | 'time';
   label?: string;
   minimumDate?: Date;
+  maximumDate?: Date;
 }
 
 /** Choix d'une date ou d'une heure : boîte de dialogue native sur Android, sélecteur compact sur iPhone. */
-export function DateTimeField({ value, onChange, mode, label, minimumDate }: DateTimeFieldProps) {
+export function DateTimeField({ value, onChange, mode, label, minimumDate, maximumDate }: DateTimeFieldProps) {
   const { theme } = useTheme();
   const c = theme.colors;
   const text = mode === 'date' ? `${WEEKDAYS_SHORT[weekdayIndex(value)]} ${formatShortDate(value)} ${value.getFullYear()}` : formatTime(value);
@@ -31,6 +32,7 @@ export function DateTimeField({ value, onChange, mode, label, minimumDate }: Dat
           locale="fr-FR"
           minuteInterval={5}
           minimumDate={minimumDate}
+          maximumDate={maximumDate}
           accentColor={c.primary}
           themeVariant={theme.dark ? 'dark' : 'light'}
           onChange={(_e, d) => d && onChange(d)}
@@ -49,6 +51,7 @@ export function DateTimeField({ value, onChange, mode, label, minimumDate }: Dat
           mode,
           is24Hour: true,
           minimumDate,
+          maximumDate,
           firstDayOfWeek: 1,
           onChange: (e, d) => {
             if (e.type === 'set' && d) onChange(d);

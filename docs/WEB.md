@@ -1,4 +1,4 @@
-# Kea en web app (iPhone sans SideStore)
+# Tandem en web app (iPhone)
 
 La version web est la même app que sur Android, ouverte dans Safari et ajoutée à l'écran
 d'accueil. Elle partage les mêmes données (Supabase) et se met à jour toute seule.
@@ -25,7 +25,7 @@ effacée automatiquement par iOS (contrairement à un simple onglet Safari).
 
 1. En haut à droite, icône de profil › **Profile** (ou **My Profile**) › **API Tokens**.
 2. **Create Token** › en bas, **Custom token** › **Get started**.
-3. **Token name** : `Kea GitHub`.
+3. **Token name** : `Tandem GitHub`.
 4. **Permissions** : choisissez **Account** › **Cloudflare Pages** › **Edit**.
 5. **Continue to summary** › **Create Token**.
 6. Copiez le jeton affiché (il ne sera plus montré ensuite).
@@ -42,7 +42,7 @@ Dépôt **kea** › **Settings** › **Secrets and variables** › **Actions** �
 ### 1.4 Publier la version web
 
 Onglet **Actions** › **Web app** (à gauche) › **Run workflow** › **Run workflow**.
-Environ 5 minutes plus tard, l'app est en ligne à l'adresse **https://kea-app.pages.dev**
+Environ 5 minutes plus tard, l'app est en ligne à l'adresse **https://kea-app-2uc.pages.dev**
 (l'adresse exacte s'affiche à la fin de l'étape « Publier » du journal ; si `kea-app` était déjà
 pris, Cloudflare ajoute un suffixe).
 
@@ -51,25 +51,25 @@ Ensuite, chaque modification fusionnée dans `main` republie l'app automatiqueme
 ### 1.5 Autoriser la connexion Google depuis ce site
 
 Dans Supabase › **Authentication** › **URL Configuration** › **Redirect URLs** › **Add URL** :
-`https://kea-app.pages.dev/**` (avec l'adresse exacte de l'étape 1.4), puis **Save URLs**.
+`https://kea-app-2uc.pages.dev/**` (avec l'adresse exacte de l'étape 1.4), puis **Save URLs**.
 
 Rien à changer dans Google Cloud.
 
 ## 2. Installation sur l'iPhone (2 minutes)
 
-1. Ouvrez **Safari** (pas Chrome) et allez sur **https://kea-app.pages.dev**.
+1. Ouvrez **Safari** (pas Chrome) et allez sur **https://kea-app-2uc.pages.dev**.
 2. Touchez le bouton **Partager** (carré avec une flèche vers le haut), puis
    **Sur l'écran d'accueil** (faites défiler si besoin) › **Ajouter**.
-3. Fermez Safari et ouvrez **Kea** depuis la nouvelle icône de l'écran d'accueil.
+3. Fermez Safari et ouvrez **Tandem** depuis la nouvelle icône de l'écran d'accueil.
 4. Touchez **Continuer avec Google**, choisissez votre compte, puis saisissez le code à
-   6 caractères affiché dans **Réglages** de Kea sur l'autre téléphone.
+   6 caractères affiché dans **Réglages** de Tandem sur l'autre téléphone.
 
 Important : connectez-vous **depuis l'icône**, pas dans Safari. L'app de l'écran d'accueil a
 son propre espace de stockage, séparé de Safari.
 
 ## Mises à jour
 
-Rien à faire : à chaque ouverture, Kea vérifie s'il existe une nouvelle version et la charge.
+Rien à faire : à chaque ouverture, Tandem vérifie s'il existe une nouvelle version et la charge.
 Si une nouveauté n'apparaît pas, fermez l'app (balayez-la vers le haut) et rouvrez-la.
 
 ## Dépannage

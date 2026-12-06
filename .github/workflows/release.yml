@@ -1,22 +1,14 @@
-# Build de Kea déclenché par un tag (ex. git tag v1.2.0 && git push origin v1.2.0).
-# - Android : APK release signé avec le keystore stocké en secret (runner Linux).
-# - iOS : IPA NON signé (runner macOS), à signer sur l'iPhone par SideStore.
-# Les deux fichiers sont attachés à la même Release GitHub.
+# Build de Tandem déclenché par un tag (ex. v1.1.0, créé depuis la page Releases de GitHub).
+# APK release signé avec le keystore stocké en secret (runner Linux), attaché à la Release.
+# L'iPhone utilise la version web (voir docs/WEB.md et .github/workflows/deploy-web.yml).
 #
-# Lancement manuel possible (onglet Actions > Release > Run workflow) pour ne construire
-# qu'Android, ce qui économise les minutes macOS (comptées x10 dans le quota gratuit).
+# Lancement manuel possible : onglet Actions > Release > Run workflow (préversion de test).
 name: Release
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      platforms:
-        description: 'Plateformes à construire'
-        type: choice
-        options: [android, ios, both]
-        default: android
 
 permissions:
   contents: write
@@ -31,8 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
-      android: ${{ steps.p.outputs.android }}
-      ios: ${{ steps.p.outputs.ios }}
     steps:
       - name: Vérifier les secrets Supabase
         run: |
@@ -49,16 +39,9 @@ jobs:
           else
             echo "version=0.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           fi
-      - id: p
-        env:
-          CHOICE: ${{ github.event.inputs.platforms || 'both' }}
-        run: |
-          [[ "$CHOICE" == android || "$CHOICE" == both ]] && echo "android=true" >> "$GITHUB_OUTPUT" || echo "android=false" >> "$GITHUB_OUTPUT"
-          [[ "$CHOICE" == ios || "$CHOICE" == both ]] && echo "ios=true" >> "$GITHUB_OUTPUT" || echo "ios=false" >> "$GITHUB_OUTPUT"
 
   android:
     needs: version
-    if: needs.version.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -98,63 +81,15 @@ jobs:
             -PKEA_STORE_PASSWORD="$KEA_STORE_PASSWORD" \
             -PKEA_KEY_ALIAS="$KEA_KEY_ALIAS" \
             -PKEA_KEY_PASSWORD="$KEA_KEY_PASSWORD"
-          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Kea-${KEA_VERSION}.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Tandem-${KEA_VERSION}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: Kea-*.apk
-          retention-days: 7
-
-  ios:
-    needs: version
-    if: needs.version.outputs.ios == 'true'
-    # Expo SDK 58 demande Swift 6.2, donc Xcode 26 : image macOS 26.
-    runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      KEA_VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Générer le projet iOS
-        run: npx expo prebuild --platform ios --no-install
-      - name: Cache CocoaPods
-        uses: actions/cache@v4
-        with:
-          path: ios/Pods
-          key: pods-macos26-${{ hashFiles('package-lock.json', 'app.json') }}
-          restore-keys: pods-macos26-
-      - name: Installer les pods
-        run: cd ios && pod install
-      - name: Compiler (sans signature)
-        run: |
-          WORKSPACE=$(ls -d ios/*.xcworkspace | head -n1)
-          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
-          xcodebuild build -quiet \
-            -workspace "$WORKSPACE" -scheme "$SCHEME" \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES
-      - name: Emballer l'IPA
-        run: |
-          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n1)
-          mkdir -p Payload && cp -R "$APP" Payload/
-          zip -qry "Kea-${KEA_VERSION}.ipa" Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: Kea-*.ipa
+          path: Tandem-*.apk
           retention-days: 7
 
   release:
-    needs: [version, android, ios]
-    # Publie dès qu'au moins une plateforme a réussi et qu'aucune n'a échoué.
-    if: ${{ always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (needs.android.result == 'success' || needs.ios.result == 'success') }}
+    needs: [version, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -164,9 +99,9 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
-          name: Kea ${{ needs.version.outputs.version }}
+          name: Tandem ${{ needs.version.outputs.version }}
           prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
           files: dist/*
           body: |
-            **Android** : téléchargez `Kea-${{ needs.version.outputs.version }}.apk` sur le téléphone et ouvrez-le (voir docs/INSTALL-ANDROID.md).
-            **iPhone** : ouvrez `Kea-${{ needs.version.outputs.version }}.ipa` avec SideStore (voir docs/INSTALL-IPHONE.md).
+            **Android** : téléchargez `Tandem-${{ needs.version.outputs.version }}.apk` sur le téléphone et ouvrez-le (voir docs/INSTALL-ANDROID.md).
+            **iPhone** : la version web se met à jour toute seule (voir docs/WEB.md).

@@ -6,6 +6,7 @@ import { useAuth } from '@/providers/AuthProvider';
 
 import { clearLocalPhotos } from '@/lib/photoFiles';
 
+import { alignCategories } from './categories';
 import { openExpoDb } from './expoSql';
 import { LocalStore } from './local';
 import { supabasePhotoRemote } from './photoRemote';
@@ -13,6 +14,7 @@ import { processPhotoQueue } from './photos';
 import { clearPhotoUrls } from './photoUrls';
 import { subscribeRealtime, supabaseRemote } from './supabaseRemote';
 import { SyncEngine, type SyncState } from './sync';
+import { settleWishes } from './wishes';
 
 interface DataContextValue {
   store: LocalStore;
@@ -58,9 +60,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     let interval: ReturnType<typeof setInterval> | null = null;
     let disposed = false;
     // Les fichiers photo partent d'abord, puis les données (dont les lignes des photos envoyées).
+    let maintaining = false;
     const syncAll = async () => {
       await processPhotoQueue(store, supabasePhotoRemote).catch(() => {});
       await engine.sync();
+      // Remises en ordre idempotentes : envies passées « faites », catégories communes.
+      if (maintaining || disposed) return;
+      maintaining = true;
+      try {
+        await settleWishes(store).catch(() => {});
+        if (engine.state.status === 'idle') await alignCategories(store).catch(() => {});
+      } finally {
+        maintaining = false;
+      }
     };
 
     (async () => {

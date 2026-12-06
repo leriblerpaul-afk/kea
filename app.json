@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kea",
+    "name": "Tandem",
     "slug": "kea",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,7 +11,7 @@
       "bundleIdentifier": "fr.kea.app",
       "supportsTablet": false,
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.",
+        "NSPhotoLibraryUsageDescription": "Tandem a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -43,8 +43,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.",
-          "cameraPermission": "Kea a besoin de l'appareil photo pour prendre des photos de vos souvenirs.",
+          "photosPermission": "Tandem a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.",
+          "cameraPermission": "Tandem a besoin de l'appareil photo pour prendre des photos de vos souvenirs.",
           "microphonePermission": false
         }
       ],
@@ -66,8 +66,8 @@
       "output": "single",
       "bundler": "metro",
       "favicon": "./assets/images/icon.png",
-      "name": "Kea",
-      "shortName": "Kea",
+      "name": "Tandem",
+      "shortName": "Tandem",
       "lang": "fr",
       "themeColor": "#56692B",
       "backgroundColor": "#F6F4EC"

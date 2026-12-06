@@ -127,7 +127,6 @@ export default function SouvenirsScreen() {
     <EmptyState
       title="Pas encore de souvenir"
       message="Dans l'onglet 10 000, cochez une envie comme faite : un souvenir sera créé ici, avec vos notes et vos photos."
-      mood="sleepy"
     />
   );
 
@@ -159,7 +158,7 @@ export default function SouvenirsScreen() {
           numColumns={3}
           keyExtractor={(p) => p.id}
           ListHeaderComponent={header}
-          ListEmptyComponent={<EmptyState title="Aucune photo" message="Ouvrez un souvenir pour y ajouter vos photos." mood="curious" />}
+          ListEmptyComponent={<EmptyState title="Aucune photo" message="Ouvrez un souvenir pour y ajouter vos photos." />}
           contentContainerStyle={padding}
           columnWrapperStyle={{ gap: 4 }}
           ItemSeparatorComponent={() => <View style={{ height: 4 }} />}

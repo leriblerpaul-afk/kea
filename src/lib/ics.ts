@@ -35,11 +35,11 @@ export function fold(line: string): string {
   return parts.join('\r\n');
 }
 
-export function buildIcs(events: IcsEvent[], calendarName = 'Kea'): string {
+export function buildIcs(events: IcsEvent[], calendarName = 'Tandem'): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Kea//Calendrier partagé//FR',
+    'PRODID:-//Tandem//Calendrier partagé//FR',
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${escapeText(calendarName)}`,
   ];

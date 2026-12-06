@@ -10,6 +10,7 @@ interface DateTimeFieldProps {
   mode: 'date' | 'time';
   label?: string;
   minimumDate?: Date;
+  maximumDate?: Date;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -17,7 +18,7 @@ const dateValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pa
 const timeValue = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** Version web : champ date / heure du navigateur (sélecteur natif de Safari sur iPhone). */
-export function DateTimeField({ value, onChange, mode, label, minimumDate }: DateTimeFieldProps) {
+export function DateTimeField({ value, onChange, mode, label, minimumDate, maximumDate }: DateTimeFieldProps) {
   const { theme } = useTheme();
   const c = theme.colors;
   return (
@@ -27,6 +28,7 @@ export function DateTimeField({ value, onChange, mode, label, minimumDate }: Dat
         'aria-label': label ?? (mode === 'date' ? 'Date' : 'Heure'),
         value: mode === 'date' ? dateValue(value) : timeValue(value),
         min: mode === 'date' && minimumDate ? dateValue(minimumDate) : undefined,
+        max: mode === 'date' && maximumDate ? dateValue(maximumDate) : undefined,
         step: mode === 'time' ? 300 : undefined,
         onChange: (e: { target: { value: string } }) => {
           const v = e.target.value;

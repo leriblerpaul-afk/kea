@@ -9,7 +9,7 @@ import { radius, spacing } from '@/theme/themes';
 import { Avatar } from '../Avatar';
 import { Icon } from '../Icon';
 import { Text } from '../ui/Text';
-import { eventColors } from './useCalendar';
+import { eventColors, shiftKey } from './useCalendar';
 
 interface EventCardProps {
   event: CalendarEvent;
@@ -33,7 +33,9 @@ export function timeLabel(e: CalendarEvent, day: Date): string {
 export function EventCard({ event, day, categoryById, author, index = 0, onPress }: EventCardProps) {
   const c = useColors();
   const { bg } = eventColors(event, categoryById, c.primary);
-  const cat = event.category_id ? categoryById.get(event.category_id) : undefined;
+  const cat =
+    (event.shift_template_id && categoryById.get(shiftKey(event.shift_template_id))) ||
+    (event.category_id ? categoryById.get(event.category_id) : undefined);
   const time = timeLabel(event, day);
   return (
     <Animated.View entering={FadeInDown.delay(index * 40).duration(250)}>

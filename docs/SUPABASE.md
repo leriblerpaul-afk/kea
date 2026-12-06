@@ -11,7 +11,7 @@ Compter environ 20 minutes. Tout est gratuit, aucune carte bancaire n'est demand
 
 1. Allez sur <https://supabase.com> et cliquez sur **Start your project**. Connectez-vous avec
    **Continue with GitHub** (le plus simple) ou créez un compte avec votre e-mail.
-2. Si Supabase vous demande de créer une **organisation** : nom `Kea` (ou votre prénom), type
+2. Si Supabase vous demande de créer une **organisation** : nom `Tandem` (ou votre prénom), type
    **Personal**, plan **Free (0 $/month)**, **Create organization**.
 3. Cliquez sur **New project** et remplissez :
    - **Project name** : `kea` ;
@@ -87,7 +87,7 @@ Dépôt **kea** sur GitHub › **Settings** › **Secrets and variables** › **
 
 ## 4. Configurer la connexion Google
 
-Kea ouvre la connexion Google dans un navigateur intégré, puis revient dans l'app par le lien
+Tandem ouvre la connexion Google dans un navigateur intégré, puis revient dans l'app par le lien
 `kea://auth/callback`. Ce mode n'a besoin que d'un seul identifiant Google de type
 **Application Web**, valable pour Android et iPhone.
 
@@ -113,27 +113,27 @@ Dans un **nouvel onglet** :
    choisissez le pays, acceptez les conditions, **Accepter et continuer**. Aucune carte bancaire
    n'est nécessaire pour ce qui suit.
 2. **Créer le projet** : en haut à gauche, cliquez sur le sélecteur de projet (à côté du logo
-   « Google Cloud ») › **Nouveau projet** › nom `Kea` › **Créer**. Attendez la notification, puis
-   vérifiez que **Kea** est bien sélectionné en haut à gauche.
+   « Google Cloud ») › **Nouveau projet** › nom `Tandem` › **Créer**. Attendez la notification, puis
+   vérifiez que **Tandem** est bien sélectionné en haut à gauche.
 3. **Écran de consentement** : dans la barre de recherche du haut, tapez `Google Auth Platform`
    et ouvrez-le. Cliquez sur **Commencer** (Get started) :
-   - **Informations sur l'application** : nom `Kea`, adresse e-mail d'assistance = la vôtre, **Suivant** ;
+   - **Informations sur l'application** : nom `Tandem`, adresse e-mail d'assistance = la vôtre, **Suivant** ;
    - **Audience** : **Externe**, **Suivant** ;
    - **Coordonnées** : votre e-mail, **Suivant** ;
    - **Terminer** : cochez l'acceptation du règlement, **Continuer**, puis **Créer**.
 4. **Ajouter les testeurs** : menu de gauche **Audience** › section **Utilisateurs test** ›
    **Add users** › saisissez vos deux adresses Gmail (la vôtre et celle de votre compagne),
-   **Enregistrer**. Seules ces adresses pourront se connecter, ce qui suffit pour Kea.
+   **Enregistrer**. Seules ces adresses pourront se connecter, ce qui suffit pour Tandem.
 5. **Créer le client** : menu de gauche **Clients** › **Créer un client** :
    - **Type d'application** : **Application Web** ;
-   - **Nom** : `Kea Supabase` ;
+   - **Nom** : `Tandem Supabase` ;
    - ignorez « Origines JavaScript autorisées » ;
    - **URI de redirection autorisés** › **Ajouter un URI** › collez la *Callback URL* de
      l'étape 4.1 (`https://IDENTIFIANT.supabase.co/auth/v1/callback`), sans espace ni `/` final ;
    - **Créer**.
 6. Une fenêtre affiche l'**ID client** (finit par `.apps.googleusercontent.com`) et le
    **Code secret du client** (commence par `GOCSPX-`). Copiez les deux dans votre bloc-notes.
-   Si la fenêtre est fermée : **Clients** › `Kea Supabase` › les deux valeurs sont à droite.
+   Si la fenêtre est fermée : **Clients** › `Tandem Supabase` › les deux valeurs sont à droite.
 
 Les accès demandés (nom, e-mail, photo de profil) sont les accès de base de Google : pas besoin
 de toucher à **Accès aux données**, ni de faire valider l'application par Google.
@@ -172,7 +172,7 @@ avant la pause. Rien n'est perdu : un projet en pause se relance depuis le table
 pendant un an, avec ses données. Mais tant qu'il est en pause, l'app ne peut plus synchroniser (elle continue de
 fonctionner hors ligne avec ses données locales).
 
-**Comment Kea l'évite** : le workflow GitHub Actions **Supabase anti-pause**
+**Comment Tandem l'évite** : le workflow GitHub Actions **Supabase anti-pause**
 ([`.github/workflows/keep-alive.yml`](../.github/workflows/keep-alive.yml)) appelle la fonction `keep_alive` de la
 base tous les 3 jours. Coût : environ 1 minute sur les 2 000 minutes gratuites mensuelles d'un dépôt privé.
 
@@ -180,7 +180,7 @@ Points à vérifier :
 
 - les secrets `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` doivent exister dans GitHub ;
 - pour tester tout de suite : **Actions › Supabase anti-pause › Run workflow**, l'exécution doit être verte ;
-- si vous utilisez Kea tous les jours, l'app suffit déjà à garder le projet actif : le workflow est une sécurité
+- si vous utilisez Tandem tous les jours, l'app suffit déjà à garder le projet actif : le workflow est une sécurité
   pour les vacances ou les périodes calmes.
 
 ## Dépannage

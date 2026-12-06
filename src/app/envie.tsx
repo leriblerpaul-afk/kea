@@ -10,10 +10,12 @@ import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useData } from '@/data/DataProvider';
 import { useLiveQuery } from '@/data/hooks';
-import type { Wish, WishCategory } from '@/data/tables';
-import { wishCategories } from '@/data/wishes';
+import type { Wish } from '@/data/tables';
+import { sharedCategories, type SharedCategory } from '@/data/categories';
+import { linkedEvents } from '@/data/wishes';
 import { formatLongDate, fromKey } from '@/lib/dates';
 import { newId } from '@/lib/id';
+import { readableTextOn } from '@/theme/contrast';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 
@@ -30,7 +32,7 @@ export default function EnvieScreen() {
   const c = useColors();
   const { store } = useData();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const cats = useLiveQuery<WishCategory[]>(['wish_categories'], (s) => wishCategories(s), [], []);
+  const cats = useLiveQuery<SharedCategory[]>(['wish_categories', 'event_categories'], async (s) => (await sharedCategories(s)).filter((x) => x.inWishes), [], []);
   const [wish, setWish] = useState<Wish | null>(null);
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -68,6 +70,19 @@ export default function EnvieScreen() {
         ...(wish ? {} : { status: 'todo' }),
       },
     ]);
+    // Les événements liés suivent le nouveau nom et la nouvelle catégorie.
+    if (wish && (wish.title !== title.trim() || wish.category_id !== categoryId)) {
+      const events = await linkedEvents(store, wish.id);
+      const calendarCat = categoryId && (await store.query('event_categories', 'id = ?', [categoryId])).length ? categoryId : null;
+      const patches = events
+        .map((e) => ({
+          id: e.id,
+          ...(e.title === wish.title ? { title: title.trim() } : {}),
+          ...(e.category_id === wish.category_id ? { category_id: calendarCat } : {}),
+        }))
+        .filter((p) => Object.keys(p).length > 1);
+      if (patches.length) await store.save('events', patches);
+    }
     router.back();
   }
 
@@ -88,7 +103,7 @@ export default function EnvieScreen() {
 
   return (
     <SubScreen
-      title={id ? 'Envie' : 'Nouvelle envie'}
+      title={id ? "Modifier l'envie" : 'Nouvelle envie'}
       right={
         <Pressable onPress={() => setFavorite((f) => !f)} accessibilityRole="button" accessibilityLabel={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} hitSlop={10}>
           <Icon name={favorite ? 'heart' : 'heart-outline'} color={favorite ? c.accent : c.textMuted} size={28} />
@@ -124,16 +139,26 @@ export default function EnvieScreen() {
                   paddingHorizontal: spacing.md,
                   paddingVertical: 8,
                   borderRadius: radius.pill,
-                  backgroundColor: sel ? c.primary : c.surface,
+                  backgroundColor: sel ? x.color : c.surface,
                   borderWidth: 1,
-                  borderColor: sel ? c.primary : c.border,
+                  borderColor: sel ? x.color : c.border,
                 }}>
-                <Text variant="caption" style={{ fontWeight: '600', color: sel ? c.onPrimary : c.text }}>
+                <Text variant="caption" style={{ fontWeight: '600', color: sel ? readableTextOn(x.color) : c.text }}>
                   {x.emoji} {x.name}
                 </Text>
               </Pressable>
             );
           })}
+          <Pressable
+            onPress={() => router.push('/categories')}
+            accessibilityRole="button"
+            accessibilityLabel="Gérer les catégories"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderStyle: 'dashed', borderColor: c.border }}>
+            <Icon name="edit" size={14} color={c.textMuted} />
+            <Text variant="caption" tone="muted" style={{ fontWeight: '600' }}>
+              Gérer
+            </Text>
+          </Pressable>
         </View>
       </View>
 

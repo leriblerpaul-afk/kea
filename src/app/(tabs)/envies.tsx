@@ -16,7 +16,7 @@ import { WishRow } from '@/components/wishes/WishRow';
 import { useData } from '@/data/DataProvider';
 import { useLiveQuery } from '@/data/hooks';
 import type { Wish, WishCategory } from '@/data/tables';
-import { allWishes, linkedEvents, markWishTodo, wishCategories } from '@/data/wishes';
+import { allWishes, linkedEvents, markWishTodo, plannedDays, wishCategories } from '@/data/wishes';
 import { DEFAULT_FILTER, filterWishes, progress, sortWishes, type SortKey, type StatusFilter, type WishFilter } from '@/lib/wishFilters';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
@@ -34,13 +34,18 @@ const STATUSES: { value: StatusFilter; label: string }[] = [
   { value: 'tout', label: 'Toutes' },
 ];
 
-const EMPTY = { wishes: [] as Wish[], cats: [] as WishCategory[] };
+const EMPTY = { wishes: [] as Wish[], cats: [] as WishCategory[], planned: new Map<string, string>() };
 
 export default function EnviesScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { store } = useData();
-  const { wishes, cats } = useLiveQuery(['wishes', 'wish_categories'], async (s) => ({ wishes: await allWishes(s), cats: await wishCategories(s) }), [], EMPTY);
+  const { wishes, cats, planned } = useLiveQuery(
+    ['wishes', 'wish_categories', 'events'],
+    async (s) => ({ wishes: await allWishes(s), cats: await wishCategories(s), planned: await plannedDays(s) }),
+    [],
+    EMPTY,
+  );
   const [filter, setFilter] = useState<WishFilter>(DEFAULT_FILTER);
   const [surprise, setSurprise] = useState(false);
   const [showSort, setShowSort] = useState(false);
@@ -173,6 +178,7 @@ export default function EnviesScreen() {
             wish={item}
             category={item.category_id ? categoryById.get(item.category_id) : undefined}
             showCategory={filter.sort !== 'categorie'}
+            plannedOn={planned.get(item.id)}
             onPress={() => router.push({ pathname: '/envie', params: { id: item.id } })}
             onToggleDone={() => toggleDone(item)}
             onToggleFavorite={() => store.save('wishes', [{ id: item.id, is_favorite: !item.is_favorite }])}

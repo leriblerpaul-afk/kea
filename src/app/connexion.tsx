@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Mascot } from '@/components/Mascot';
+import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { signInWithGoogle } from '@/lib/auth';
@@ -41,9 +41,9 @@ export default function ConnexionScreen() {
         justifyContent: 'space-between',
       }}>
       <Animated.View entering={FadeInDown.duration(500)} style={{ alignItems: 'center', gap: spacing.md, marginTop: spacing.xxl }}>
-        <Mascot size={180} />
+        <Logo size={180} />
         <Text variant="title" center accessibilityRole="header">
-          Kea
+          Tandem
         </Text>
         <Text tone="muted" center style={{ maxWidth: 300 }}>
           Votre calendrier à deux et vos 10 000 choses à faire, toujours synchronisés.
