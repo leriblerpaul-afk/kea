@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { onCelebrate } from '@/lib/celebrate';
 import { useColors } from '@/theme/ThemeProvider';
@@ -57,6 +57,8 @@ export function ConfettiHost() {
   const c = useColors();
   const { width, height } = useWindowDimensions();
   const [burst, setBurst] = useState(0);
+  // « Réduire les animations » activé : seulement la vibration, pas de confettis.
+  const reduceMotion = useReducedMotion();
   const colors = useMemo(() => [c.primary, c.accent, '#F2711C', '#E2B33C', '#3CC6C9', '#E7A6BA', '#8A9A48'], [c.primary, c.accent]);
 
   useEffect(
@@ -74,7 +76,7 @@ export function ConfettiHost() {
     return () => clearTimeout(t);
   }, [burst]);
 
-  if (!burst) return null;
+  if (!burst || reduceMotion) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} key={burst} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: COUNT }, (_, i) => (
