@@ -1,0 +1,163 @@
+# Build de Kea déclenché par un tag (ex. git tag v1.2.0 && git push origin v1.2.0).
+# - Android : APK release signé avec le keystore stocké en secret (runner Linux).
+# - iOS : IPA NON signé (runner macOS), à signer sur l'iPhone par SideStore.
+# Les deux fichiers sont attachés à la même Release GitHub.
+#
+# Lancement manuel possible (onglet Actions > Release > Run workflow) pour ne construire
+# qu'Android, ce qui économise les minutes macOS (comptées x10 dans le quota gratuit).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'Plateformes à construire'
+        type: choice
+        options: [android, ios, both]
+        default: android
+
+permissions:
+  contents: write
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  KEA_BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      android: ${{ steps.p.outputs.android }}
+      ios: ${{ steps.p.outputs.ios }}
+    steps:
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+      - id: p
+        env:
+          CHOICE: ${{ github.event.inputs.platforms || 'both' }}
+        run: |
+          [[ "$CHOICE" == android || "$CHOICE" == both ]] && echo "android=true" >> "$GITHUB_OUTPUT" || echo "android=false" >> "$GITHUB_OUTPUT"
+          [[ "$CHOICE" == ios || "$CHOICE" == both ]] && echo "ios=true" >> "$GITHUB_OUTPUT" || echo "ios=false" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    if: needs.version.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KEA_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Générer le projet Android
+        run: npx expo prebuild --platform android --no-install
+      - name: Décoder le keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 manquant (voir docs/SECRETS.md)"; exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kea-release.jks"
+      - name: Construire l'APK release signé
+        working-directory: android
+        env:
+          KEA_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            -PKEA_STORE_FILE="$RUNNER_TEMP/kea-release.jks" \
+            -PKEA_STORE_PASSWORD="$KEA_STORE_PASSWORD" \
+            -PKEA_KEY_ALIAS="$KEA_KEY_ALIAS" \
+            -PKEA_KEY_PASSWORD="$KEA_KEY_PASSWORD"
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Kea-${KEA_VERSION}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Kea-*.apk
+          retention-days: 7
+
+  ios:
+    needs: version
+    if: needs.version.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      KEA_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Générer le projet iOS
+        run: npx expo prebuild --platform ios --no-install
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ios/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: pods-${{ runner.os }}-
+      - name: Installer les pods
+        run: cd ios && pod install
+      - name: Compiler (sans signature)
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -n1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild build -quiet \
+            -workspace "$WORKSPACE" -scheme "$SCHEME" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES
+      - name: Emballer l'IPA
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n1)
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry "Kea-${KEA_VERSION}.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: Kea-*.ipa
+          retention-days: 7
+
+  release:
+    needs: [version, android, ios]
+    # Publie dès qu'au moins une plateforme a réussi et qu'aucune n'a échoué.
+    if: ${{ always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (needs.android.result == 'success' || needs.ios.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          name: Kea ${{ needs.version.outputs.version }}
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          files: dist/*
+          body: |
+            **Android** : téléchargez `Kea-${{ needs.version.outputs.version }}.apk` sur le téléphone et ouvrez-le (voir docs/INSTALL-ANDROID.md).
+            **iPhone** : ouvrez `Kea-${{ needs.version.outputs.version }}.ipa` avec SideStore (voir docs/INSTALL-IPHONE.md).
