@@ -27,7 +27,7 @@ Application mobile pour deux : un **calendrier partagé** synchronisé en direct
 1. [Configurer Supabase et la connexion Google](docs/SUPABASE.md) (environ 20 minutes)
 2. [Configurer les secrets GitHub](docs/SECRETS.md) (keystore Android + clés Supabase)
 3. Publier la première version : `git tag v1.0.0 && git push origin v1.0.0` (détails plus bas)
-4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone avec SideStore](docs/INSTALL-IPHONE.md)
+4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone en web app](docs/WEB.md) (le plus simple) ou [avec SideStore](docs/INSTALL-IPHONE.md)
 5. Le premier se connecte et crée l'espace ; le second se connecte et saisit le code affiché dans
    **Réglages**.
 

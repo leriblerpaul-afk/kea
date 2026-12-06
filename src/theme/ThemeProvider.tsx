@@ -1,4 +1,4 @@
-import { Storage } from 'expo-sqlite/kv-store';
+import { Storage } from '@/lib/kv';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { DEFAULT_THEME, isThemeId, THEMES, type Theme, type ThemeId } from './themes';

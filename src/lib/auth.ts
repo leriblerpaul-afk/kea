@@ -1,4 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import { AUTH_REDIRECT_URL, isSupabaseConfigured } from './env';
 import { supabase } from './supabase';
@@ -42,6 +43,15 @@ export async function completeSignInFromUrl(url: string): Promise<void> {
 export async function signInWithGoogle(): Promise<boolean> {
   if (!isSupabaseConfigured) {
     throw new Error("Supabase n'est pas configuré dans cette version de l'app (voir docs/SUPABASE.md).");
+  }
+  if (Platform.OS === 'web') {
+    // Web : la page part chez Google puis revient sur /auth/callback de ce même site.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback`, queryParams: { prompt: 'select_account' } },
+    });
+    if (error) throw error;
+    return new Promise<boolean>(() => {}); // la page est remplacée par celle de Google
   }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

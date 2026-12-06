@@ -9,6 +9,8 @@ Dans le dépôt : **Settings › Secrets and variables › Actions › New repos
 | `ANDROID_KEY_ALIAS` | `kea` (l'alias choisi dans la commande ci-dessous) | Release (Android) |
 | `ANDROID_KEY_PASSWORD` | Le même mot de passe que le keystore | Release (Android) |
 | `SUPABASE_URL` | URL du projet, `https://IDENTIFIANT.supabase.co` (voir [SUPABASE.md §3.1](SUPABASE.md#31-lurl-du-projet)) | Release, anti-pause |
+| `CLOUDFLARE_ACCOUNT_ID` | Identifiant du compte Cloudflare (version web, voir [WEB.md](WEB.md)) | Web app |
+| `CLOUDFLARE_API_TOKEN` | Jeton Cloudflare avec la permission *Cloudflare Pages › Edit* ([WEB.md](WEB.md)) | Web app |
 | `SUPABASE_PUBLISHABLE_KEY` | Clé publique du projet (`sb_publishable_…`, ou l'ancienne clé `anon`), dans Supabase › Project Settings › API Keys | Release, anti-pause |
 
 Les deux secrets Supabase s'obtiennent en suivant [SUPABASE.md](SUPABASE.md). Tant qu'ils sont absents, l'app se construit

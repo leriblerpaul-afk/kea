@@ -32,23 +32,45 @@
           "backgroundColor": "#F6F4EC",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180,
-          "dark": { "backgroundColor": "#0B1530", "image": "./assets/images/splash-icon.png" }
+          "dark": {
+            "backgroundColor": "#0B1530",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-sqlite",
       "expo-sharing",
       [
         "expo-image-picker",
-        { "photosPermission": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.", "cameraPermission": "Kea a besoin de l'appareil photo pour prendre des photos de vos souvenirs.", "microphonePermission": false }
+        {
+          "photosPermission": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.",
+          "cameraPermission": "Kea a besoin de l'appareil photo pour prendre des photos de vos souvenirs.",
+          "microphonePermission": false
+        }
       ],
       [
         "expo-build-properties",
-        { "android": { "enableMinifyInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true } }
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/images/icon.png",
+      "name": "Kea",
+      "shortName": "Kea",
+      "lang": "fr",
+      "themeColor": "#56692B",
+      "backgroundColor": "#F6F4EC"
     }
   }
 }
