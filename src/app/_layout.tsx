@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ConfettiHost } from '@/components/Confetti';
 import { DataProvider } from '@/data/DataProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -35,9 +36,17 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn && hasCouple}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="evenement" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="saisie-masse" />
+          <Stack.Screen name="categories" />
+          <Stack.Screen name="creneaux" />
+          <Stack.Screen name="envie" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="envie-faite" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="souvenir" />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />
       </Stack>
+      <ConfettiHost />
     </>
   );
 }
