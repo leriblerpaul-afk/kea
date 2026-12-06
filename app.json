@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Kea",
+    "slug": "kea",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "kea",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "fr.kea.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "fr.kea.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F6F4EC",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F4EC",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 180,
+          "dark": { "backgroundColor": "#0B1530", "image": "./assets/images/splash-icon.png" }
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        { "photosPermission": "Kea a besoin d'accéder à vos photos pour les ajouter à vos souvenirs.", "cameraPermission": "Kea a besoin de l'appareil photo pour prendre des photos de vos souvenirs.", "microphonePermission": false }
+      ],
+      [
+        "expo-build-properties",
+        { "android": { "enableMinifyInReleaseBuilds": true, "enableShrinkResourcesInReleaseBuilds": true } }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

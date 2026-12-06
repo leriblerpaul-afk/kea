@@ -1,0 +1,54 @@
+# Vérifications rapides à chaque pull request (runner Linux, peu de minutes).
+name: Vérifications
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typage
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx eslint .
+      - name: Tests
+        run: npx jest --ci
+
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Schéma + règles RLS sur un Postgres qui imite Supabase
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -c 'create database kea'
+          psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/tests/supabase-mock.sql
+          psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/schema.sql
+          psql -v ON_ERROR_STOP=1 -q -d kea -f supabase/schema.sql
+          psql -q -d kea -f supabase/tests/rls-test.sql 2>&1 | tee result.txt
+          bash supabase/tests/check-results.sh result.txt
