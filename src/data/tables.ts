@@ -76,7 +76,10 @@ export const TABLE_ORDER: TableName[] = [
 ];
 
 type TsType<T extends ColumnType> = T extends 'bool' ? boolean : T extends 'int' ? number | null : string | null;
-export type Row<N extends TableName> = { [K in keyof (typeof TABLES)[N]]: TsType<(typeof TABLES)[N][K] & ColumnType> };
+export type Row<N extends TableName> = Omit<{ [K in keyof (typeof TABLES)[N]]: TsType<(typeof TABLES)[N][K] & ColumnType> }, 'id' | 'couple_id'> & {
+  id: string;
+  couple_id: string;
+};
 
 // Types pratiques pour l'interface
 export type EventCategory = Row<'event_categories'> & { name: string; color: string };

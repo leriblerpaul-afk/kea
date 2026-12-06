@@ -35,6 +35,10 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn && hasCouple}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="evenement" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="saisie-masse" />
+          <Stack.Screen name="categories" />
+          <Stack.Screen name="creneaux" />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />
       </Stack>
