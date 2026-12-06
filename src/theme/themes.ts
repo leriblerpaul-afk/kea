@@ -1,5 +1,5 @@
 /**
- * Les 5 thèmes de Kea. Chaque utilisateur choisit le sien dans Réglages.
+ * Les 5 thèmes de Tandem. Chaque utilisateur choisit le sien dans Réglages.
  * Les paires texte / fond sont vérifiées par un test de contraste (WCAG AA).
  */
 
@@ -40,7 +40,7 @@ export interface Theme {
 export const THEMES: Record<ThemeId, Theme> = {
   kea: {
     id: 'kea',
-    name: 'Kea',
+    name: 'Olive',
     description: 'Vert olive et orange vif',
     dark: false,
     colors: {

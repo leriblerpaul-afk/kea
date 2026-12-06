@@ -12,10 +12,10 @@ import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Segmented } from '@/components/ui/Segmented';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
-import { categories as loadCategories } from '@/data/calendar';
+import { sharedCategories, type SharedCategory } from '@/data/categories';
 import { useData } from '@/data/DataProvider';
 import { useLiveQuery } from '@/data/hooks';
-import type { CalendarEvent, EventCategory, Wish } from '@/data/tables';
+import type { CalendarEvent, Wish } from '@/data/tables';
 import { allWishes, markWishDone } from '@/data/wishes';
 import { addDays, allDayRange, formatLongDate, fromKey, startOfDay, toKey } from '@/lib/dates';
 import { newId } from '@/lib/id';
@@ -35,7 +35,7 @@ export default function EvenementScreen() {
   const params = useLocalSearchParams<{ id?: string; date?: string; hour?: string }>();
   const editingId = params.id;
 
-  const cats = useLiveQuery<EventCategory[]>(['event_categories'], (s) => loadCategories(s), [], []);
+  const cats = useLiveQuery<SharedCategory[]>(['event_categories', 'wish_categories'], async (s) => (await sharedCategories(s)).filter((x) => x.inCalendar), [], []);
   const wishes = useLiveQuery<Wish[]>(['wishes'], (s) => allWishes(s), [], []);
 
   const initialDay = params.date ? fromKey(params.date) : startOfDay(new Date());
@@ -46,7 +46,7 @@ export default function EvenementScreen() {
   const [allDay, setAllDay] = useState(false);
   const [start, setStart] = useState(() => new Date(initialDay.getFullYear(), initialDay.getMonth(), initialDay.getDate(), initialHour));
   const [end, setEnd] = useState(() => new Date(initialDay.getFullYear(), initialDay.getMonth(), initialDay.getDate(), initialHour + 1));
-  // undefined = pas encore choisie : on propose « Divers »
+  // undefined = pas encore choisie : celle de l'envie liée, sinon aucune
   const [categoryChoice, setCategoryId] = useState<string | null | undefined>(undefined);
   const [visibility, setVisibility] = useState<'shared' | 'personal'>('shared');
   const [notes, setNotes] = useState('');
@@ -74,9 +74,11 @@ export default function EvenementScreen() {
     });
   }, [editingId, store]);
 
-  const categoryId = categoryChoice !== undefined ? categoryChoice : ((cats.find((x) => x.name === 'Divers') ?? cats[0])?.id ?? null);
-
   const linkedWish = wishes.find((w) => w.id === wishId) ?? null;
+  const wishCategory = linkedWish?.category_id && cats.some((x) => x.id === linkedWish.category_id) ? linkedWish.category_id : null;
+  const categoryId = categoryChoice !== undefined ? categoryChoice : wishCategory;
+  const [openedAt] = useState(() => Date.now());
+  const isFuture = (allDay ? startOfDay(end).getTime() + 86_400_000 : end.getTime()) > openedAt;
   const filteredWishes = useMemo(() => {
     const q = wishSearch.trim().toLowerCase();
     return wishes.filter((w) => !q || w.title.toLowerCase().includes(q)).slice(0, 30);
@@ -106,9 +108,9 @@ export default function EvenementScreen() {
           batch_id: original?.batch_id && original.start_at !== range.start.toISOString() ? null : original?.batch_id ?? null,
         },
       ]);
-      // Lier à une envie la marque « faite » à la date de l'événement
-      if (linkedWish && (linkedWish.status !== 'done' || original?.wish_id !== wishId)) {
-        await markWishDone(store, { wish: linkedWish, day: toKey(range.start), existingEventId: id });
+      // Lier à une envie la marque « faite » à la date de l'événement, une fois cette date passée
+      if (linkedWish) {
+        await markWishDone(store, { wish: linkedWish, day: toKey(range.start), existingEventId: id, planned: range.end.getTime() > Date.now() });
       }
       router.back();
     } finally {
@@ -217,11 +219,11 @@ export default function EvenementScreen() {
         <Card style={{ gap: spacing.md }}>
           <Text variant="label">Catégorie</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {cats.map((cat) => {
+            {[{ id: null, name: 'Aucune', emoji: null, color: c.textMuted } as const, ...cats].map((cat) => {
               const sel = cat.id === categoryId;
               return (
                 <Pressable
-                  key={cat.id}
+                  key={cat.id ?? 'none'}
                   onPress={() => setCategoryId(cat.id)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: sel }}
@@ -236,6 +238,7 @@ export default function EvenementScreen() {
                   }}>
                   {!sel && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: cat.color }} />}
                   <Text variant="caption" style={{ fontWeight: '600', color: sel ? readableTextOn(cat.color) : c.text }}>
+                    {cat.emoji ? `${cat.emoji} ` : ''}
                     {cat.name}
                   </Text>
                 </Pressable>
@@ -269,7 +272,7 @@ export default function EvenementScreen() {
             <Text>
               {linkedWish.title}
               <Text tone="muted" variant="caption">
-                {'  '}sera cochée « faite » le {formatLongDate(start)}
+                {isFuture ? `  sera cochée « faite » une fois le ${formatLongDate(start)} passé` : `  sera cochée « faite » le ${formatLongDate(start)}`}
               </Text>
             </Text>
           ) : showWishes ? (

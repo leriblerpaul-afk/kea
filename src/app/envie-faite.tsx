@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Icon } from '@/components/Icon';
-import { Mascot } from '@/components/Mascot';
+import { Logo } from '@/components/Logo';
 import { askForPhotos } from '@/components/photos/addPhotos';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -58,13 +58,16 @@ export default function EnvieFaiteScreen() {
     store.get('wishes', id).then((w) => (w ? setWish(w as Wish) : router.back()));
   }, [id, store]);
 
-  const day = when === 'today' ? startOfDay(new Date()) : when === 'yesterday' ? addDays(startOfDay(new Date()), -1) : other;
+  const today = startOfDay(new Date());
+  // « On l'a fait » : jamais dans le futur (pour prévoir, on ajoute l'envie au calendrier).
+  const day = when === 'today' ? today : when === 'yesterday' ? addDays(today, -1) : other > today ? today : other;
 
   async function confirm() {
     if (!wish) return;
     setSaving(true);
     try {
-      const { memoryId } = await markWishDone(store, { wish, day: toKey(day) });
+      const done = await markWishDone(store, { wish, day: toKey(day) });
+      const memoryId = done.memoryId ?? wish.id;
       if (notes.trim()) await store.save('memories', [{ id: memoryId, notes: notes.trim() }]);
       await queuePhotos(store, memoryId, photos);
       kept.current = true;
@@ -93,7 +96,7 @@ export default function EnvieFaiteScreen() {
   return (
     <SubScreen title="On l'a fait !" footer={<Button title="Valider l'aventure" kind="accent" onPress={confirm} loading={saving} disabled={!wish} />}>
       <Animated.View entering={FadeInDown} style={{ alignItems: 'center', gap: spacing.sm }}>
-        <Mascot size={110} mood="happy" />
+        <Logo size={110} />
         <Text variant="heading" center>
           {wish?.title ?? ''}
         </Text>
@@ -115,7 +118,7 @@ export default function EnvieFaiteScreen() {
         />
         {when === 'other' ? (
           <View style={{ alignItems: 'flex-start' }}>
-            <DateTimeField mode="date" label="Date de l'aventure" value={other} onChange={(d) => setOther(startOfDay(d))} />
+            <DateTimeField mode="date" label="Date de l'aventure" value={other} maximumDate={today} onChange={(d) => setOther(startOfDay(d))} />
           </View>
         ) : null}
       </Card>

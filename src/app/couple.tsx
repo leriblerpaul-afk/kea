@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Mascot } from '@/components/Mascot';
+import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
@@ -43,12 +43,12 @@ export default function CoupleScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen tabs={false}>
         <Animated.View entering={FadeInDown.duration(400)} style={{ alignItems: 'center', gap: spacing.sm }}>
-          <Mascot size={120} mood="curious" />
+          <Logo size={120} />
           <Text variant="heading" center accessibilityRole="header">
             Bienvenue{profile?.display_name ? `, ${profile.display_name}` : ''} !
           </Text>
           <Text tone="muted" center>
-            Kea se partage à deux. Créez votre espace, ou rejoignez celui de votre moitié avec son code.
+            Tandem se partage à deux. Créez votre espace, ou rejoignez celui de votre moitié avec son code.
           </Text>
         </Animated.View>
 

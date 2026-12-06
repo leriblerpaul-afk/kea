@@ -77,7 +77,7 @@ export default function ReglagesScreen() {
               small
               icon={<Icon name="share" color={c.text} size={18} />}
               onPress={() =>
-                Share.share({ message: `Rejoins-moi sur Kea avec le code ${couple.invite_code}` }).catch(() => {})
+                Share.share({ message: `Rejoins-moi sur Tandem avec le code ${couple.invite_code}` }).catch(() => {})
               }
             />
           </View>
@@ -149,10 +149,10 @@ export default function ReglagesScreen() {
         <Text variant="subheading" accessibilityRole="header" style={{ marginTop: spacing.sm }}>
           Calendrier
         </Text>
-        {row('calendar', "Catégories d'événements", go('/categories'))}
+        {row('calendar', 'Catégories', go('/categories'))}
         {row('clock', 'Créneaux types de travail', go('/creneaux'))}
         {row('share', 'Exporter en .ics', () =>
-          exportCalendar(store, couple?.name ?? 'Kea').catch(() => Alert.alert('Export impossible', 'Réessayez dans un instant.')),
+          exportCalendar(store, couple?.name ?? 'Tandem').catch(() => Alert.alert('Export impossible', 'Réessayez dans un instant.')),
         )}
       </Card>
 

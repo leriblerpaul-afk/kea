@@ -1,8 +1,8 @@
-/* Service worker de Kea (web) : l'app s'ouvre même sans réseau.
+/* Service worker de Tandem (web) : l'app s'ouvre même sans réseau.
  * - Pages : réseau d'abord (pour recevoir les mises à jour), copie en cache si hors ligne.
  * - Fichiers de l'app (noms avec empreinte) : cache d'abord.
  * - Supabase et les photos (autres domaines) : jamais interceptés. */
-const CACHE = 'kea-v1';
+const CACHE = 'tandem-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/sqljs/sql-wasm.js', '/sqljs/sql-wasm.wasm', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

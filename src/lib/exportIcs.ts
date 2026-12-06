@@ -15,7 +15,7 @@ export async function exportCalendar(store: LocalStore, calendarName: string): P
     events.map((e) => ({ ...e, category: e.category_id ? cats.get(e.category_id) : null })),
     calendarName,
   );
-  const file = new File(Paths.cache, 'kea-calendrier.ics');
+  const file = new File(Paths.cache, 'tandem-calendrier.ics');
   if (file.exists) file.delete();
   file.create();
   file.write(ics);

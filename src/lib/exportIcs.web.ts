@@ -12,10 +12,10 @@ export async function exportCalendar(store: LocalStore, calendarName: string): P
     events.map((e) => ({ ...e, category: e.category_id ? cats.get(e.category_id) : null })),
     calendarName,
   );
-  const file = new File([ics], 'kea-calendrier.ics', { type: 'text/calendar' });
+  const file = new File([ics], 'tandem-calendrier.ics', { type: 'text/calendar' });
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
   if (nav.canShare?.({ files: [file] })) {
-    await nav.share({ files: [file], title: 'Calendrier Kea' });
+    await nav.share({ files: [file], title: 'Calendrier Tandem' });
   } else {
     const url = URL.createObjectURL(file);
     const a = document.createElement('a');

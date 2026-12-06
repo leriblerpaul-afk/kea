@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 
-import { categories, eventsBetween } from '@/data/calendar';
+import { categories, eventsBetween, shiftTemplates } from '@/data/calendar';
 import { useLiveQuery } from '@/data/hooks';
-import type { CalendarEvent, EventCategory } from '@/data/tables';
+import type { CalendarEvent, EventCategory, ShiftTemplate } from '@/data/tables';
 import { eventDayKeys, type DateKey } from '@/lib/dates';
 import { useAuth } from '@/providers/AuthProvider';
 import { readableTextOn } from '@/theme/contrast';
@@ -16,13 +16,13 @@ export interface CalendarData {
   categories: EventCategory[];
 }
 
-const EMPTY: { events: CalendarEvent[]; cats: EventCategory[] } = { events: [], cats: [] };
+const EMPTY: { events: CalendarEvent[]; cats: EventCategory[]; shifts: ShiftTemplate[] } = { events: [], cats: [], shifts: [] };
 
 /** Événements de la période affichée + catégories, relus à chaque changement. */
 export function useCalendarData(from: Date, to: Date): CalendarData {
-  const { events, cats } = useLiveQuery(
-    ['events', 'event_categories'],
-    async (store) => ({ events: await eventsBetween(store, from, to), cats: await categories(store) }),
+  const { events, cats, shifts } = useLiveQuery(
+    ['events', 'event_categories', 'shift_templates'],
+    async (store) => ({ events: await eventsBetween(store, from, to), cats: await categories(store), shifts: await shiftTemplates(store) }),
     [from.getTime(), to.getTime()],
     EMPTY,
   );
@@ -35,13 +35,21 @@ export function useCalendarData(from: Date, to: Date): CalendarData {
         else byDay.set(k, [e]);
       }
     }
-    return { events, byDay, categoryById: new Map(cats.map((c) => [c.id, c])), categories: cats };
-  }, [events, cats]);
+    const categoryById = new Map(cats.map((c) => [c.id, c]));
+    // Les créneaux de travail gardent la couleur de leur créneau type (Matin, Soir…)
+    for (const t of shifts) categoryById.set(shiftKey(t.id), { id: shiftKey(t.id), name: t.name, color: t.color } as EventCategory);
+    return { events, byDay, categoryById, categories: cats };
+  }, [events, cats, shifts]);
 }
 
-/** Couleur d'un événement (sa catégorie) et couleur de texte lisible dessus. */
+export const shiftKey = (templateId: string) => `shift:${templateId}`;
+
+/** Couleur d'un événement : celle de son créneau type, sinon de sa catégorie. */
 export function eventColors(e: CalendarEvent, categoryById: Map<string, EventCategory>, fallback: string) {
-  const bg = (e.category_id && categoryById.get(e.category_id)?.color) || fallback;
+  const bg =
+    (e.shift_template_id && categoryById.get(shiftKey(e.shift_template_id))?.color) ||
+    (e.category_id && categoryById.get(e.category_id)?.color) ||
+    fallback;
   return { bg, fg: readableTextOn(bg) };
 }
 

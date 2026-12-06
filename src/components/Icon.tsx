@@ -29,7 +29,7 @@ interface IconProps {
   strokeWidth?: number;
 }
 
-/** Jeu d'icônes au trait, dessinées pour Kea (pas de police d'icônes à charger). */
+/** Jeu d'icônes au trait, dessinées pour Tandem (pas de police d'icônes à charger). */
 export function Icon({ name, size = 24, color, strokeWidth = 2 }: IconProps) {
   const p = { stroke: color, strokeWidth, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (

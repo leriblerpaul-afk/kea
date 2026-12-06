@@ -23,7 +23,7 @@ une nouvelle version par-dessus l'ancienne. Il se crée une seule fois, en 10 mi
 
 > **Important** : gardez le fichier et son mot de passe en lieu sûr (gestionnaire de mots de passe,
 > Google Drive…). Si vous les perdez, les prochaines versions ne pourront plus s'installer
-> par-dessus : il faudra désinstaller Kea avant (les données du couple sont sur Supabase et
+> par-dessus : il faudra désinstaller Tandem avant (les données du couple sont sur Supabase et
 > reviennent après connexion).
 
 ### Étape 1 : installer Java (Temurin)

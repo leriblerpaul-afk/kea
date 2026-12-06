@@ -1,7 +1,7 @@
-# Kea
+# Tandem
 
 Application mobile pour deux : un **calendrier partagé** synchronisé en direct et la liste
-**« 10 000 choses à faire »** avec ses souvenirs. Android et iPhone, 100 % gratuite.
+**« 10 000 choses à faire »** avec ses souvenirs. Android (APK) et iPhone (web app), 100 % gratuite.
 
 ## Ce que fait l'app
 
@@ -19,7 +19,7 @@ Application mobile pour deux : un **calendrier partagé** synchronisé en direct
 - **Souvenirs** : frise par mois et galerie, photos compressées (1280 px, environ 300 Ko).
 - **Hors ligne** : tout est lisible et modifiable sans réseau ; les modifications et les photos
   partent au retour de la connexion.
-- **5 thèmes** au choix de chacun (Kea, Jura, Polynésie, Nuit étoilée, Pastel), contrastes
+- **5 thèmes** au choix de chacun (Olive, Jura, Polynésie, Nuit étoilée, Pastel), contrastes
   vérifiés (WCAG AA), textes agrandissables, lecteurs d'écran, « Réduire les animations » respecté.
 
 ## Mise en route
@@ -27,7 +27,7 @@ Application mobile pour deux : un **calendrier partagé** synchronisé en direct
 1. [Configurer Supabase et la connexion Google](docs/SUPABASE.md) (environ 20 minutes)
 2. [Configurer les secrets GitHub](docs/SECRETS.md) (keystore Android + clés Supabase)
 3. Publier la première version : `git tag v1.0.0 && git push origin v1.0.0` (détails plus bas)
-4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone en web app](docs/WEB.md) (le plus simple) ou [avec SideStore](docs/INSTALL-IPHONE.md)
+4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone en web app](docs/WEB.md)
 5. Le premier se connecte et crée l'espace ; le second se connecte et saisit le code affiché dans
    **Réglages**.
 
@@ -39,7 +39,7 @@ Application mobile pour deux : un **calendrier partagé** synchronisé en direct
 | Animations | Reanimated 4, Gesture Handler, expo-haptics |
 | Serveur | Supabase gratuit : Auth Google, Postgres + RLS, Realtime, Storage |
 | Hors ligne | SQLite local (expo-sqlite) + file d'attente de synchro |
-| Builds | GitHub Actions : APK signé (Linux) + IPA non signé (macOS) |
+| Builds | GitHub Actions : APK signé (Linux) ; version web sur Cloudflare Pages |
 
 ## Organisation du code
 
@@ -58,7 +58,6 @@ src/
   theme/            les 5 thèmes et le calcul de contraste
 supabase/           schema.sql (tables, RLS, bucket photos) et ses tests
 plugins/            plugins Expo (signature de l'APK release)
-assets/svg/         mascotte kea en SVG (source des icônes)
 scripts/            génération des icônes
 docs/               guides d'installation et de configuration
 .github/workflows/  vérifications, release, anti-pause Supabase
@@ -74,13 +73,13 @@ npm test            # tests
 ```
 
 L'app utilise des modules natifs : elle ne tourne pas dans Expo Go. Pour essayer sur un téléphone,
-on installe l'APK ou l'IPA produits par GitHub Actions (voir plus bas). Avec Android Studio installé,
+on installe l'APK produit par GitHub Actions (voir plus bas). Avec Android Studio installé,
 `npx expo run:android` lance une version de développement sur un téléphone branché en USB.
 
-Pour regénérer les icônes après une retouche de `assets/svg/mascot.svg` :
+Pour regénérer les icônes après une retouche du logo (`src/components/logoShape.ts`) :
 
 ```bash
-npm i --no-save sharp && node scripts/generate-icons.mjs
+npm i --no-save playwright-core && node --experimental-strip-types scripts/make-icons.ts
 ```
 
 ## Publier une version
@@ -90,9 +89,9 @@ npm i --no-save sharp && node scripts/generate-icons.mjs
    ```bash
    git tag v1.0.0 && git push origin v1.0.0
    ```
-3. Le workflow **Release** construit l'APK et l'IPA (environ 40 minutes pour le premier build Android, 25 pour l'iPhone) et les attache
+3. Le workflow **Release** construit l'APK (environ 40 minutes pour le premier build) et l'attache
    à une Release GitHub du même nom.
-4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone](docs/INSTALL-IPHONE.md).
+4. Installer : [Android](docs/INSTALL-ANDROID.md) · [iPhone](docs/WEB.md) (mise à jour automatique à chaque fusion dans main).
 
 Pour économiser les minutes macOS (le quota gratuit les compte 10 fois), on peut lancer le workflow
 à la main depuis l'onglet **Actions › Release › Run workflow** en choisissant `android` seulement.

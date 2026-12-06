@@ -16,13 +16,15 @@ interface WishRowProps {
   wish: Wish;
   category?: WishCategory;
   showCategory?: boolean;
+  /** Date prévue au calendrier (envie pas encore faite). */
+  plannedOn?: string;
   onPress: () => void;
   onToggleDone: () => void;
   onToggleFavorite: () => void;
 }
 
 /** Ligne d'envie : case à cocher animée, titre, lieu et budget, cœur favori. */
-export const WishRow = memo(function WishRow({ wish, category, showCategory, onPress, onToggleDone, onToggleFavorite }: WishRowProps) {
+export const WishRow = memo(function WishRow({ wish, category, showCategory, plannedOn, onPress, onToggleDone, onToggleFavorite }: WishRowProps) {
   const c = useColors();
   const done = wish.status === 'done';
   const progress = useSharedValue(done ? 1 : 0);
@@ -45,6 +47,7 @@ export const WishRow = memo(function WishRow({ wish, category, showCategory, onP
     wish.location,
     budgetLabel(wish.budget),
     done && wish.done_on ? `fait le ${formatShortDate(fromKey(wish.done_on))}` : null,
+    !done && plannedOn ? `prévu le ${formatShortDate(fromKey(plannedOn))}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
