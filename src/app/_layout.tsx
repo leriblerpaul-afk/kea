@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DataProvider } from '@/data/DataProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -47,7 +48,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider>
           <AuthProvider>
-            <RootStack />
+            <DataProvider>
+              <RootStack />
+            </DataProvider>
           </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>

@@ -4,6 +4,7 @@ import { Pressable, Share, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
 import { StorageCard } from '@/components/StorageCard';
+import { SyncCard } from '@/components/SyncCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
@@ -127,6 +128,8 @@ export default function ReglagesScreen() {
           })}
         </View>
       </Card>
+
+      <SyncCard />
 
       <StorageCard />
 
