@@ -1,14 +1,18 @@
 import * as Haptics from 'expo-haptics';
-import { Pressable, Share, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { Alert, Pressable, Share, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { StorageCard } from '@/components/StorageCard';
+import { SyncCard } from '@/components/SyncCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { useData } from '@/data/DataProvider';
 import { signOut } from '@/lib/auth';
+import { exportCalendar } from '@/lib/exportIcs';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, THEME_ORDER, THEMES } from '@/theme/themes';
@@ -16,7 +20,20 @@ import { radius, spacing, THEME_ORDER, THEMES } from '@/theme/themes';
 export default function ReglagesScreen() {
   const { theme, setThemeId } = useTheme();
   const { profile, partner, couple, updateProfile } = useAuth();
+  const { store } = useData();
   const c = theme.colors;
+
+  const row = (icon: IconName, label: string, onPress: () => void) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, opacity: pressed ? 0.6 : 1 })}>
+      <Icon name={icon} color={c.primary} size={22} />
+      <Text style={{ flex: 1 }}>{label}</Text>
+      <Icon name="chevron-right" color={c.textMuted} size={18} />
+    </Pressable>
+  );
+  const go = (href: Href) => () => router.push(href);
 
   return (
     <Screen title="Réglages">
@@ -127,6 +144,19 @@ export default function ReglagesScreen() {
           })}
         </View>
       </Card>
+
+      <Card style={{ paddingVertical: spacing.sm }}>
+        <Text variant="subheading" accessibilityRole="header" style={{ marginTop: spacing.sm }}>
+          Calendrier
+        </Text>
+        {row('calendar', "Catégories d'événements", go('/categories'))}
+        {row('clock', 'Créneaux types de travail', go('/creneaux'))}
+        {row('share', 'Exporter en .ics', () =>
+          exportCalendar(store, couple?.name ?? 'Kea').catch(() => Alert.alert('Export impossible', 'Réessayez dans un instant.')),
+        )}
+      </Card>
+
+      <SyncCard />
 
       <StorageCard />
 
