@@ -34,6 +34,14 @@ jobs:
       android: ${{ steps.p.outputs.android }}
       ios: ${{ steps.p.outputs.ios }}
     steps:
+      - name: Vérifier les secrets Supabase
+        run: |
+          if [[ "$EXPO_PUBLIC_SUPABASE_URL" != https://* ]]; then
+            echo "::error::Secret SUPABASE_URL manquant ou invalide (https://IDENTIFIANT.supabase.co, voir docs/SUPABASE.md)"; exit 1
+          fi
+          if [ ${#EXPO_PUBLIC_SUPABASE_KEY} -lt 20 ]; then
+            echo "::error::Secret SUPABASE_PUBLISHABLE_KEY manquant (clé sb_publishable_…, voir docs/SUPABASE.md)"; exit 1
+          fi
       - id: v
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
