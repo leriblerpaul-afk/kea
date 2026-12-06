@@ -685,6 +685,13 @@ $$;
 revoke all on function public.store_vapid_keys(text, text) from public, anon, authenticated;
 grant execute on function public.store_vapid_keys(text, text) to service_role;
 
+-- Droits du serveur (fonction send-reminders, rôle service_role) : lire les événements,
+-- les abonnements, et tenir le journal. Les projets Supabase récents ne les donnent plus d'office.
+grant usage on schema public to service_role;
+grant select on public.events to service_role;
+grant select, delete on public.push_subscriptions to service_role;
+grant select, insert, update on public.reminder_log to service_role;
+
 -- Tâche planifiée : appelle la fonction send-reminders chaque minute.
 do $$
 begin

@@ -67,6 +67,10 @@ select count(*) as rappels_invalides from public.events where reminders = 'demai
 select not has_function_privilege('authenticated', 'public.vapid_keys()', 'execute')
    and not has_function_privilege('authenticated', 'public.store_vapid_keys(text, text)', 'execute')
    and not has_function_privilege('authenticated', 'public.schedule_reminders(text)', 'execute') as cles_protegees;
+select has_table_privilege('service_role', 'public.events', 'select')
+   and has_table_privilege('service_role', 'public.push_subscriptions', 'delete')
+   and has_table_privilege('service_role', 'public.reminder_log', 'insert')
+   and has_function_privilege('service_role', 'public.vapid_keys()', 'execute') as droits_serveur;
 select count(*) as tables_temps_reel from pg_publication_tables where pubname = 'supabase_realtime';
 set role anon;
 select public.keep_alive() is not null as keep_alive_ok;
