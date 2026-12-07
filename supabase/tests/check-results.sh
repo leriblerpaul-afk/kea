@@ -25,6 +25,7 @@ expect abonnements_alice 1
 expect abonnements_vus_par_eve 0
 expect rappels_invalides 0
 expect cles_protegees t
+expect droits_serveur t
 expect tables_temps_reel 9
 expect keep_alive_ok t
 grep -q "Cet espace a déjà deux membres" "$f" || { echo "ÉCHEC : Ève a pu rejoindre l'espace"; exit 1; }
