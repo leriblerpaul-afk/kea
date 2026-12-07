@@ -4,18 +4,17 @@ import { AppState } from 'react-native';
 
 import { useAuth } from '@/providers/AuthProvider';
 
-import { startBackgroundSync } from '@/lib/backgroundSync';
 import { syncReminders } from '@/lib/notifications';
 import { clearLocalPhotos } from '@/lib/photoFiles';
 
 import { alignCategories } from './categories';
-import type { LocalStore } from './local';
+import { openExpoDb } from './expoSql';
+import { LocalStore } from './local';
 import { supabasePhotoRemote } from './photoRemote';
 import { processPhotoQueue } from './photos';
 import { clearPhotoUrls } from './photoUrls';
-import { subscribeRealtime } from './supabaseRemote';
-import { openLocalData } from './shared';
-import { type SyncEngine, type SyncState } from './sync';
+import { subscribeRealtime, supabaseRemote } from './supabaseRemote';
+import { SyncEngine, type SyncState } from './sync';
 import { settleWishes } from './wishes';
 
 interface DataContextValue {
@@ -39,12 +38,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [ctx, setCtx] = useState<DataContextValue | null>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 1. Ouverture de la base (une fois, partagée avec la synchro en arrière-plan)
+  // 1. Ouverture de la base (une fois)
   useEffect(() => {
     let cancelled = false;
-    openLocalData().then((data) => {
-      if (!cancelled) setCtx(data);
-    });
+    (async () => {
+      const db = await openExpoDb();
+      const store = new LocalStore(db);
+      await store.migrate();
+      const engine = new SyncEngine(store, supabaseRemote);
+      if (!cancelled) setCtx({ store, engine });
+    })();
     return () => {
       cancelled = true;
     };
@@ -107,8 +110,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       reminderTimer = setTimeout(() => syncReminders(store, userId).catch(() => {}), 1500);
     };
     planReminders();
-    // Android : synchro périodique même app fermée, pour les rappels des événements créés par l'autre
-    startBackgroundSync().catch(() => {});
     const unsubReminders = store.subscribe((tables) => {
       if (tables.has('events')) planReminders();
     });

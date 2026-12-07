@@ -14,7 +14,6 @@ Pour un événement « toute la journée », le rappel arrive à 9 h (« 1 jour 
 | App fermée | oui | oui |
 | Sans réseau | oui | non (le rappel part quand le réseau revient, jusqu'à 30 min de retard) |
 | Précision | à la minute si « Alarmes et rappels » est autorisé, sinon quelques minutes | ± 1 minute |
-| Événement créé par l'autre | programmé dès que le téléphone se synchronise : à l'ouverture, ou en arrière-plan toutes les 15 min environ (Android peut espacer si l'économie de batterie est stricte) | immédiat |
 
 ## 1. Configuration (une seule fois, sur l'ordinateur, ~10 min)
 
