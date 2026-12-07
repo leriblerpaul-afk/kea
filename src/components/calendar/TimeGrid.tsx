@@ -8,10 +8,13 @@ import { radius, spacing } from '@/theme/themes';
 
 import { Avatar } from '../Avatar';
 import { Text } from '../ui/Text';
+import { layoutSpans } from './spans';
 import { eventColors } from './useCalendar';
 
 const HOUR = 52;
 const GUTTER = 40;
+const ALL_DAY_LANES = 3;
+const ALL_DAY_ROW = 21;
 
 interface TimeGridProps {
   days: Date[];
@@ -36,13 +39,19 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
     return () => clearTimeout(t);
   }, []);
 
-  const allDay = days.map((d) => (byDay.get(toKey(d)) ?? []).filter((e) => e.all_day));
-  const hasAllDay = allDay.some((l) => l.length > 0);
+  const allDay = layoutSpans(days, byDay, (e) => e.all_day).spans.filter((s) => s.lane < ALL_DAY_LANES);
+  const allDayLanes = allDay.reduce((n, s) => Math.max(n, s.lane + 1), 0);
+  const hasAllDay = allDayLanes > 0;
 
   return (
     <View style={{ flex: 1 }}>
       {!single && (
-        <View style={{ flexDirection: 'row', paddingLeft: GUTTER, marginBottom: spacing.xs }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            paddingLeft: GUTTER,
+            marginBottom: spacing.xs,
+          }}>
           {days.map((d) => {
             const isToday = sameDay(d, today);
             return (
@@ -63,7 +72,12 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                     justifyContent: 'center',
                     backgroundColor: isToday ? c.primary : 'transparent',
                   }}>
-                  <Text maxFontSizeMultiplier={1.2} style={{ fontWeight: '700', color: isToday ? c.onPrimary : c.text }}>
+                  <Text
+                    maxFontSizeMultiplier={1.2}
+                    style={{
+                      fontWeight: '700',
+                      color: isToday ? c.onPrimary : c.text,
+                    }}>
                     {d.getDate()}
                   </Text>
                 </View>
@@ -74,26 +88,47 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
       )}
 
       {hasAllDay && (
-        <View style={{ flexDirection: 'row', paddingLeft: GUTTER, gap: 2, marginBottom: spacing.xs }}>
-          {allDay.map((list, i) => (
-            <View key={i} style={{ flex: 1, gap: 2 }}>
-              {list.slice(0, 3).map((e) => {
-                const { bg, fg } = eventColors(e, categoryById, c.primary);
-                return (
-                  <Pressable
-                    key={e.id}
-                    onPress={() => onPressEvent(e)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${e.title}, toute la journée`}
-                    style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 2 }}>
-                    <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: fg, fontSize: 11, fontWeight: '600' }}>
-                      {e.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
+        <View
+          style={{
+            marginLeft: GUTTER,
+            height: allDayLanes * ALL_DAY_ROW,
+            marginBottom: spacing.xs,
+          }}>
+          {allDay.map(({ event: e, start, end, lane, before, after }) => {
+            const { bg, fg } = eventColors(e, categoryById, c.primary);
+            return (
+              <Pressable
+                key={e.id}
+                onPress={() => onPressEvent(e)}
+                accessibilityRole="button"
+                accessibilityLabel={`${e.title}, toute la journée`}
+                style={{
+                  position: 'absolute',
+                  top: lane * ALL_DAY_ROW,
+                  height: ALL_DAY_ROW - 2,
+                  left: `${(start / days.length) * 100}%`,
+                  width: `${((end - start + 1) / days.length) * 100}%`,
+                  paddingLeft: before ? 0 : 1,
+                  paddingRight: after ? 0 : 1,
+                }}>
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: 'center',
+                    backgroundColor: bg,
+                    paddingHorizontal: 4,
+                    borderTopLeftRadius: before ? 0 : 6,
+                    borderBottomLeftRadius: before ? 0 : 6,
+                    borderTopRightRadius: after ? 0 : 6,
+                    borderBottomRightRadius: after ? 0 : 6,
+                  }}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: fg, fontSize: 11, fontWeight: '600' }}>
+                    {e.title}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
       )}
 
@@ -106,7 +141,12 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                 variant="caption"
                 tone="muted"
                 maxFontSizeMultiplier={1.1}
-                style={{ position: 'absolute', top: h * HOUR - 7, right: 6, fontSize: 11 }}>
+                style={{
+                  position: 'absolute',
+                  top: h * HOUR - 7,
+                  right: 6,
+                  fontSize: 11,
+                }}>
                 {h === 0 ? '' : `${h} h`}
               </Text>
             ))}
@@ -123,7 +163,11 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                     key={h}
                     accessibilityLabel={`Ajouter à ${h} h`}
                     onPress={() => onPressSlot(d, h)}
-                    style={{ height: HOUR, borderTopWidth: 1, borderColor: c.border + '88' }}
+                    style={{
+                      height: HOUR,
+                      borderTopWidth: 1,
+                      borderColor: c.border + '88',
+                    }}
                   />
                 ))}
                 {layout.map(({ item, top, height, column, columns }) => {
@@ -153,11 +197,23 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                           overflow: 'hidden',
                           opacity: item.visibility === 'personal' ? 0.92 : 1,
                         }}>
-                        <Text numberOfLines={single ? 3 : 4} maxFontSizeMultiplier={1.2} style={{ color: fg, fontSize: single ? 13 : 11, fontWeight: '700' }}>
+                        <Text
+                          numberOfLines={single ? 3 : 4}
+                          maxFontSizeMultiplier={1.2}
+                          style={{
+                            color: fg,
+                            fontSize: single ? 13 : 11,
+                            fontWeight: '700',
+                          }}>
                           {item.title}
                         </Text>
                         {single && author ? (
-                          <View style={{ position: 'absolute', right: 4, bottom: 4 }}>
+                          <View
+                            style={{
+                              position: 'absolute',
+                              right: 4,
+                              bottom: 4,
+                            }}>
                             <Avatar name={author.name} url={author.avatar} size={20} />
                           </View>
                         ) : null}
@@ -166,7 +222,17 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                   );
                 })}
                 {isToday && (
-                  <View pointerEvents="none" style={{ position: 'absolute', top: nowTop, left: 0, right: 0, height: 2, backgroundColor: c.accent }} />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: nowTop,
+                      left: 0,
+                      right: 0,
+                      height: 2,
+                      backgroundColor: c.accent,
+                    }}
+                  />
                 )}
               </View>
             );
