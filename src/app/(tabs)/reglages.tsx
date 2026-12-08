@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router, type Href } from 'expo-router';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';
 import { Icon, type IconName } from '@/components/Icon';
@@ -16,6 +16,7 @@ import { exportCalendar } from '@/lib/exportIcs';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, THEME_ORDER, THEMES } from '@/theme/themes';
+import { Alert } from '@/lib/alert';
 
 export default function ReglagesScreen() {
   const { theme, setThemeId } = useTheme();

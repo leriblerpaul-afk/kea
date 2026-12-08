@@ -1,7 +1,7 @@
-import { Alert } from 'react-native';
 
 import { pickAndCompress, type PhotoSource } from '@/lib/photoFiles';
 import type { LocalPhoto } from '@/data/photos';
+import { Alert } from '@/lib/alert';
 
 function chooseSource(): Promise<PhotoSource | null> {
   return new Promise((resolve) => {

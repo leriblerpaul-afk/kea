@@ -3,7 +3,7 @@ import { Text as RNText, type TextProps, type TextStyle } from 'react-native';
 import { useColors } from '@/theme/ThemeProvider';
 
 type Variant = 'title' | 'heading' | 'subheading' | 'body' | 'caption' | 'label';
-type Tone = 'default' | 'muted' | 'primary' | 'accent' | 'danger' | 'onPrimary' | 'onAccent';
+type Tone = 'default' | 'muted' | 'primary' | 'accent' | 'danger' | 'onPrimary' | 'onAccent' | 'onDanger';
 
 const VARIANTS: Record<Variant, TextStyle> = {
   title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
@@ -31,6 +31,7 @@ export function Text({ variant = 'body', tone = 'default', center, style, ...res
     danger: c.danger,
     onPrimary: c.onPrimary,
     onAccent: c.onAccent,
+    onDanger: c.onDanger,
   }[tone];
   return (
     <RNText

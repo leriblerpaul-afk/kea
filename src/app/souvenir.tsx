@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { askForPhotos } from '@/components/photos/addPhotos';
@@ -20,6 +20,7 @@ import { fromKey, toKey } from '@/lib/dates';
 import { deleteLocalPhoto } from '@/lib/photoFiles';
 import { useColors } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
+import { Alert } from '@/lib/alert';
 
 /** Fiche d'un souvenir : date, notes et photos. */
 export default function SouvenirScreen() {

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMembers } from '@/components/calendar/useCalendar';
@@ -25,6 +25,7 @@ import { parseReminders, serializeReminders } from '@/lib/reminders';
 import { readableTextOn } from '@/theme/contrast';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { Alert } from '@/lib/alert';
 
 function withTime(day: Date, from: Date): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), from.getHours(), from.getMinutes());

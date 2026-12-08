@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { Icon } from '@/components/Icon';
@@ -14,6 +14,7 @@ import { useData } from '@/data/DataProvider';
 import { useLiveQuery } from '@/data/hooks';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { Alert } from '@/lib/alert';
 
 const EMOJIS = ['✨', '✈️', '🌲', '🧗', '🍽️', '🏛️', '🛋️', '🎨', '🎉', '💞', '🏖️', '🎬', '🎶', '⚽', '🐾', '🏡', '🚲', '📚'];
 
