@@ -31,7 +31,7 @@ export function Button({ title, kind = 'primary', loading, icon, style, small, d
     accent: { bg: c.accent, fg: 'onAccent' as const, border: c.accent },
     secondary: { bg: c.surfaceAlt, fg: 'default' as const, border: c.border },
     ghost: { bg: 'transparent', fg: 'primary' as const, border: 'transparent' },
-    danger: { bg: c.danger, fg: 'default' as const, border: c.danger },
+    danger: { bg: c.danger, fg: 'onDanger' as const, border: c.danger },
   }[kind];
 
   return (

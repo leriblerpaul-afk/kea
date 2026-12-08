@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +18,7 @@ import { newId } from '@/lib/id';
 import { readableTextOn } from '@/theme/contrast';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { Alert } from '@/lib/alert';
 
 const BUDGETS = [
   { value: null, label: '—', hint: 'Non précisé' },

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, SectionList, View } from 'react-native';
+import { Pressable, ScrollView, SectionList, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +20,7 @@ import { allWishes, linkedEvents, markWishTodo, plannedDays, wishCategories } fr
 import { DEFAULT_FILTER, filterWishes, progress, sortWishes, type SortKey, type StatusFilter, type WishFilter } from '@/lib/wishFilters';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { Alert } from '@/lib/alert';
 
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'categorie', label: 'Par catégorie' },

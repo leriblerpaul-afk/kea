@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfettiHost } from '@/components/Confetti';
 import { DataProvider } from '@/data/DataProvider';
+import { AlertHost } from '@/lib/alert';
 import { onReminderOpened } from '@/lib/notifications';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -54,6 +55,7 @@ function RootStack() {
         <Stack.Screen name="auth/callback" />
       </Stack>
       <ConfettiHost />
+      <AlertHost />
     </>
   );
 }
