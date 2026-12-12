@@ -1,4 +1,7 @@
-// Tandem : envoi des rappels Web Push (version web / iPhone).
+// Tandem : envoi des rappels par le serveur.
+//   - version web / iPhone : Web Push (clés VAPID créées ici) ;
+//   - APK Android : Firebase Cloud Messaging, si le secret FCM_SERVICE_ACCOUNT est défini
+//     (Supabase › Edge Functions › Secrets ; voir docs/RAPPELS.md). Abonnement « fcm:<jeton> ».
 // Lancée chaque minute par pg_cron (voir supabase/schema.sql, section 10).
 //   POST {}                → envoie les rappels arrivés à échéance
 //   POST { setup: true }   → crée les clés VAPID si besoin et programme la tâche pg_cron
@@ -118,9 +121,97 @@ async function appServer(): Promise<webpush.ApplicationServer> {
   return server;
 }
 
+// ---------- Firebase Cloud Messaging (APK Android) ----------
+
+export interface ServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+}
+
+export function serviceAccount(raw = Deno.env.get('FCM_SERVICE_ACCOUNT')): ServiceAccount | null {
+  if (!raw) return null;
+  try {
+    const sa = JSON.parse(raw);
+    return sa.project_id && sa.client_email && sa.private_key ? sa : null;
+  } catch {
+    return null;
+  }
+}
+
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const text = (s: string) => new TextEncoder().encode(s);
+
+let googleToken: { value: string; exp: number } | null = null;
+
+/** Jeton OAuth de Google à partir du compte de service (JWT signé RS256), gardé ~1 h. */
+export async function fcmAccessToken(sa: ServiceAccount, now = Date.now()): Promise<string> {
+  if (googleToken && googleToken.exp > now + 60_000) return googleToken.value;
+  const iat = Math.floor(now / 1000);
+  const head = b64url(text(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claims = b64url(
+    text(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 })),
+  );
+  const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, text(`${head}.${claims}`)));
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claims}.${b64url(sig)}` }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error(`jeton Google refusé (${res.status}) : ${JSON.stringify(data).slice(0, 200)}`);
+  googleToken = { value: data.access_token, exp: now + (data.expires_in ?? 3600) * 1000 };
+  return googleToken.value;
+}
+
+export function fcmMessage(token: string, payload: { title: string; body: string; url?: string; tag?: string }) {
+  const data: Record<string, string> = {};
+  if (payload.url) data.url = payload.url;
+  return {
+    message: {
+      token,
+      notification: { title: payload.title, body: payload.body },
+      data,
+      android: {
+        priority: 'HIGH',
+        ttl: '21600s',
+        notification: { channel_id: 'rappels', color: '#566628', ...(payload.tag ? { tag: payload.tag } : {}) },
+      },
+    },
+  };
+}
+
+async function pushFcm(sub: SubRow, payload: { title: string; body: string; url?: string; tag?: string }): Promise<'ok' | 'gone' | 'error'> {
+  const sa = serviceAccount();
+  if (!sa) {
+    console.error('FCM_SERVICE_ACCOUNT absent : rappel Android non envoyé');
+    return 'error';
+  }
+  try {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await fcmAccessToken(sa)}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(fcmMessage(sub.endpoint.slice(4), payload)),
+    });
+    if (res.ok) return 'ok';
+    const detail = await res.text().catch(() => '');
+    console.error('FCM refusé', res.status, detail.slice(0, 300));
+    if (res.status === 404 || detail.includes('UNREGISTERED')) {
+      await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+      return 'gone';
+    }
+  } catch (e) {
+    console.error('FCM', e);
+  }
+  return 'error';
+}
+
 // ---------- envoi ----------
 
-async function push(sub: SubRow, payload: Record<string, unknown>): Promise<'ok' | 'gone' | 'error'> {
+async function push(sub: SubRow, payload: { title: string; body: string; url?: string; tag?: string }): Promise<'ok' | 'gone' | 'error'> {
+  if (sub.endpoint.startsWith('fcm:')) return pushFcm(sub, payload);
   try {
     const as = await appServer();
     await as.subscribe({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }).pushTextMessage(JSON.stringify(payload), {
@@ -194,7 +285,7 @@ export async function handle(req: Request): Promise<Response> {
       const publicKey = await webpush.exportApplicationServerKey(as.vapidKeys);
       const { error } = await db.rpc('schedule_reminders', { fn_url: `${SUPABASE_URL}/functions/v1/send-reminders` });
       if (error) return json({ ok: false, error: `schedule_reminders : ${error.message}` }, 500);
-      return json({ ok: true, publicKey });
+      return json({ ok: true, publicKey, fcm: serviceAccount() !== null });
     }
     if (typeof input.test === 'string') {
       const { data: sub } = await db.from('push_subscriptions').select('endpoint, user_id, couple_id, p256dh, auth').eq('endpoint', input.test).maybeSingle();

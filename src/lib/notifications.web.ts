@@ -105,6 +105,11 @@ export async function requestExactAlarms(): Promise<boolean> {
   return true;
 }
 
+/** Sur le web, l'abonnement se fait à l'activation (Web Push) : rien de plus ici. */
+export async function registerServerPush(_ids: { coupleId: string; userId: string }): Promise<boolean> {
+  return true;
+}
+
 /** Rien à programmer sur le téléphone : le serveur lit les événements dans Supabase. */
 export async function syncReminders(_store: LocalStore, _meId: string | null): Promise<void> {}
 

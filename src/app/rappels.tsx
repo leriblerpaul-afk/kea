@@ -81,7 +81,9 @@ export default function RappelsScreen() {
   const how =
     Platform.OS === 'web'
       ? "Les rappels sont envoyés par le serveur, même app fermée. Sur iPhone, ouvre toujours Tandem depuis l'icône de l'écran d'accueil."
-      : 'Les rappels sont programmés sur ce téléphone : ils sonnent même app fermée et sans réseau.';
+      : status?.server
+        ? "Les rappels sont envoyés par le serveur, à l'heure, même app fermée et même pour un événement que l'autre vient d'ajouter."
+        : 'Les rappels sont programmés sur ce téléphone : ils sonnent même app fermée et sans réseau.';
 
   return (
     <SubScreen title="Rappels">
@@ -104,7 +106,7 @@ export default function RappelsScreen() {
           <Button title={status?.enabled ? 'Désactiver les rappels' : 'Activer les rappels'} kind={status?.enabled ? 'secondary' : 'primary'} onPress={toggle} loading={busy} />
         ) : null}
         {status?.enabled ? <Button title="Envoyer une notification d'essai" kind="ghost" onPress={test} disabled={busy} /> : null}
-        {status?.enabled && status.exact === false ? (
+        {status?.enabled && !status.server && status.exact === false ? (
           <Button title="Rappels à la minute près (Alarmes et rappels)" kind="ghost" onPress={() => requestExactAlarms().then(refresh)} />
         ) : null}
         {message ? (

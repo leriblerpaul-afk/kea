@@ -58,6 +58,16 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - name: Firebase (rappels Android envoyés par le serveur)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            node -e "JSON.parse(require('fs').readFileSync('google-services.json','utf8'))" || { echo "::error::Le secret GOOGLE_SERVICES_JSON n'est pas un JSON valide"; exit 1; }
+          else
+            echo "::warning::Secret GOOGLE_SERVICES_JSON absent : rappels Android locaux uniquement (voir docs/RAPPELS.md)"
+          fi
       - name: Générer le projet Android
         run: npx expo prebuild --platform android --no-install
       - name: Décoder le keystore
