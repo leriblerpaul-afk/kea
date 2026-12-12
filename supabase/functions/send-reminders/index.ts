@@ -142,11 +142,12 @@ export function serviceAccount(raw = Deno.env.get('FCM_SERVICE_ACCOUNT')): Servi
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const text = (s: string) => new TextEncoder().encode(s);
 
-let googleToken: { value: string; exp: number } | null = null;
+let googleToken: { value: string; exp: number; key: string } | null = null;
 
 /** Jeton OAuth de Google à partir du compte de service (JWT signé RS256), gardé ~1 h. */
 export async function fcmAccessToken(sa: ServiceAccount, now = Date.now()): Promise<string> {
-  if (googleToken && googleToken.exp > now + 60_000) return googleToken.value;
+  const cacheKey = `${sa.client_email}|${sa.private_key.slice(-40)}`;
+  if (googleToken && googleToken.key === cacheKey && googleToken.exp > now + 60_000) return googleToken.value;
   const iat = Math.floor(now / 1000);
   const head = b64url(text(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
   const claims = b64url(
@@ -162,7 +163,7 @@ export async function fcmAccessToken(sa: ServiceAccount, now = Date.now()): Prom
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(`jeton Google refusé (${res.status}) : ${JSON.stringify(data).slice(0, 200)}`);
-  googleToken = { value: data.access_token, exp: now + (data.expires_in ?? 3600) * 1000 };
+  googleToken = { value: data.access_token, exp: now + (data.expires_in ?? 3600) * 1000, key: cacheKey };
   return googleToken.value;
 }
 
@@ -198,6 +199,8 @@ async function pushFcm(sub: SubRow, payload: { title: string; body: string; url?
     if (res.ok) return 'ok';
     const detail = await res.text().catch(() => '');
     console.error('FCM refusé', res.status, detail.slice(0, 300));
+    // Droits ou clé modifiés : on redemande un jeton au prochain essai.
+    if (res.status === 401 || res.status === 403) googleToken = null;
     if (res.status === 404 || detail.includes('UNREGISTERED')) {
       await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
       return 'gone';
