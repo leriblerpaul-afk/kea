@@ -1,0 +1,82 @@
+# Diagnostic temporaire (v2) : lance l'APK sur un émulateur Android et remonte les erreurs.
+name: Diag Android
+
+on:
+  push:
+    branches: ['diag-android']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+  KEA_VERSION: 0.0.1
+  KEA_BUILD_NUMBER: 1
+  # Numéro d'un run précédent dont on réutilise l'APK (vide = on recompile).
+  APK_FROM_RUN: ''
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        if: env.APK_FROM_RUN == ''
+      - uses: actions/setup-node@v4
+        if: env.APK_FROM_RUN == ''
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: env.APK_FROM_RUN == ''
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.APK_FROM_RUN == ''
+      - if: env.APK_FROM_RUN == ''
+        run: |
+          # google-services.json factice : vérifie que Firebase ne fait pas planter le démarrage.
+          echo '{"project_info":{"project_number":"123456789012","project_id":"tandem-diag","storage_bucket":"tandem-diag.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef","android_client_info":{"package_name":"fr.kea.app"}},"api_key":[{"current_key":"AIzaSyA-diag-diag-diag-diag-diag-diag-di"}]}],"configuration_version":"1"}' > google-services.json
+          npm ci && npx expo prebuild --platform android --no-install
+      - name: APK x86_64
+        if: env.APK_FROM_RUN == ''
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEA_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kea-release.jks"
+          cd android && ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=x86_64 \
+            -PKEA_STORE_FILE="$RUNNER_TEMP/kea-release.jks" \
+            -PKEA_STORE_PASSWORD="$KEA_STORE_PASSWORD" \
+            -PKEA_KEY_ALIAS="$KEA_KEY_ALIAS" \
+            -PKEA_KEY_PASSWORD="$KEA_KEY_PASSWORD"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/diag.apk"
+      - uses: actions/upload-artifact@v4
+        if: env.APK_FROM_RUN == ''
+        with:
+          name: diag-apk
+          path: diag.apk
+
+  emu:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: diag-apk
+          run-id: ${{ env.APK_FROM_RUN || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Émulateur
+        run: bash scripts/diag-emulator.sh
