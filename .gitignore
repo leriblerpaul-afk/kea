@@ -45,3 +45,6 @@ example
 # Dossiers natifs générés par expo prebuild (CNG)
 /android
 /ios
+
+# Firebase (écrit par le build depuis un secret GitHub)
+google-services.json
