@@ -23,3 +23,14 @@ export function notificationsEnabled(): boolean {
 export function setNotificationsEnabled(on: boolean) {
   Storage.setItemSync(ENABLED_KEY, on ? '1' : '0');
 }
+
+// Android : abonnement aux rappels envoyés par le serveur (« fcm:<jeton> »), ou null.
+const SERVER_PUSH_KEY = 'tandem.serverPush';
+
+export function getServerPush(): string | null {
+  return Storage.getItemSync(SERVER_PUSH_KEY) || null;
+}
+
+export function setServerPush(endpoint: string | null) {
+  Storage.setItemSync(SERVER_PUSH_KEY, endpoint ?? '');
+}

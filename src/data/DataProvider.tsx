@@ -5,7 +5,8 @@ import { AppState } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
 
 import { startBackgroundSync } from '@/lib/backgroundSync';
-import { syncReminders } from '@/lib/notifications';
+import { registerServerPush, syncReminders } from '@/lib/notifications';
+import { notificationsEnabled } from '@/lib/reminderPrefs';
 import { clearLocalPhotos } from '@/lib/photoFiles';
 
 import { alignCategories } from './categories';
@@ -107,6 +108,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       reminderTimer = setTimeout(() => syncReminders(store, userId).catch(() => {}), 1500);
     };
     planReminders();
+    // Android : rappels envoyés par le serveur si Firebase est prêt (sinon rappels locaux)
+    if (notificationsEnabled()) registerServerPush({ coupleId, userId }).then(planReminders, () => {});
     // Android : synchro périodique même app fermée, pour les rappels des événements créés par l'autre
     startBackgroundSync().catch(() => {});
     const unsubReminders = store.subscribe((tables) => {

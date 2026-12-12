@@ -8,13 +8,13 @@ Pour un événement « toute la journée », le rappel arrive à 9 h (« 1 jour 
 - Les rappels proposés pour un nouvel événement se règlent dans **Réglages › Rappels et notifications**
   (1 h avant au départ), propres à chaque téléphone.
 
-| | Android (APK) | iPhone (version web) |
-|---|---|---|
-| Qui envoie | le téléphone lui-même (alarme Android) | le serveur Supabase (Web Push) |
-| App fermée | oui | oui |
-| Sans réseau | oui | non (le rappel part quand le réseau revient, jusqu'à 30 min de retard) |
-| Précision | à la minute si « Alarmes et rappels » est autorisé, sinon quelques minutes | ± 1 minute |
-| Événement créé par l'autre | programmé dès que le téléphone se synchronise : à l'ouverture, ou en arrière-plan toutes les 15 min environ (Android peut espacer si l'économie de batterie est stricte) | immédiat |
+| | Android (APK) avec Firebase | Android (APK) sans Firebase | iPhone (version web) |
+|---|---|---|---|
+| Qui envoie | le serveur Supabase (Firebase Cloud Messaging) | le téléphone lui-même (alarme Android) | le serveur Supabase (Web Push) |
+| App fermée | oui | oui | oui |
+| Événement créé par l'autre | à l'heure | seulement une fois synchronisé (ouverture de l'app, ou arrière-plan quand Android le veut) | à l'heure |
+| Sans réseau | non (le rappel part quand le réseau revient, jusqu'à 30 min de retard) | oui | non (idem) |
+| Précision | ± 1 minute | à la minute si « Alarmes et rappels » est autorisé | ± 1 minute |
 
 ## 1. Configuration (une seule fois, sur l'ordinateur, ~10 min)
 
@@ -42,6 +42,28 @@ Aucun jeton ni clé à copier : tout reste dans Supabase.
 
 Les clés de signature des notifications sont créées automatiquement à la première activation
 sur l'iPhone, et gardées dans Supabase (jamais dans GitHub ni dans l'app).
+
+### c. Rappels Android envoyés par le serveur (Firebase, gratuit, ~10 min)
+
+Sans cette étape, l'APK programme ses rappels lui-même et rate ceux des événements que
+l'autre crée pendant que l'app est fermée.
+
+1. Ouvrez https://console.firebase.google.com › **Créer un projet** › nom « Tandem »
+   (Google Analytics : inutile, décochez).
+2. Dans le projet : **Ajouter une application › Android**. Nom du package : `fr.kea.app`
+   (exactement), puis **Enregistrer l'application** › **Télécharger google-services.json**.
+   Les étapes suivantes de l'assistant (SDK, etc.) sont inutiles : passez-les.
+3. GitHub › dépôt › **Settings › Secrets and variables › Actions › New repository secret** :
+   nom `GOOGLE_SERVICES_JSON`, valeur = tout le contenu de `google-services.json`.
+4. Firebase › ⚙ **Paramètres du projet › Comptes de service** › **Générer une nouvelle clé
+   privée** › un fichier JSON se télécharge. ⚠️ C'est une clé secrète : elle va **seulement**
+   dans Supabase, jamais dans GitHub ni dans l'app.
+5. Supabase › **Edge Functions › Secrets** (ou Project Settings › Edge Functions) ›
+   **Add new secret** : nom `FCM_SERVICE_ACCOUNT`, valeur = tout le contenu de ce fichier.
+6. Supabase › Edge Functions › `send-reminders` › **Code** : remplacez tout par la dernière
+   version de `supabase/functions/send-reminders/index.ts`, puis **Deploy**.
+7. Publiez une nouvelle release (APK). Après installation, ouvrez l'app une fois : elle
+   s'inscrit auprès du serveur. **Réglages › Rappels** indique alors « envoyés par le serveur ».
 
 ## 2. Activer sur chaque téléphone
 

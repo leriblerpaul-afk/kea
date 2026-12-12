@@ -10,7 +10,7 @@ import type { EventRow } from './index.ts';
 Deno.env.set('SUPABASE_URL', 'https://test.supabase.co');
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test');
 (Deno as unknown as { serve: unknown }).serve = () => {};
-const { body, dueReminders, reminderBase } = await import('./index.ts');
+const { body, dueReminders, reminderBase, serviceAccount, fcmAccessToken, fcmMessage } = await import('./index.ts');
 
 const ev = (p: Partial<EventRow>): EventRow => ({
   id: 'e1', couple_id: 'c', title: 'Dentiste', start_at: '2027-01-15T13:30:00Z', all_day: false,
@@ -80,4 +80,56 @@ Deno.test('Web Push : message chiffré lisible par le navigateur, jeton VAPID va
   const key = createPublicKey({ key: exported.publicKey as never, format: 'jwk' });
   const ok = verify('sha256', Buffer.from(`${h}.${p}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig.replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
   assertEquals(ok, true);
+});
+
+Deno.test('FCM : compte de service lu depuis le secret, invalide = ignoré', () => {
+  assertEquals(serviceAccount(undefined), null);
+  assertEquals(serviceAccount('pas du json'), null);
+  assertEquals(serviceAccount('{"project_id":"p"}'), null);
+  assertEquals(serviceAccount('{"project_id":"p","client_email":"a@b","private_key":"k"}')?.project_id, 'p');
+});
+
+Deno.test('FCM : jeton Google obtenu avec un JWT RS256 valide, puis gardé en cache', async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...pkcs8)).match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----\n`;
+  const sa = { project_id: 'tandem-test', client_email: 'rappels@tandem-test.iam.gserviceaccount.com', private_key: pem };
+
+  const calls: { url: string; body: string }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, body: String(init.body) });
+    return new Response(JSON.stringify({ access_token: 'ya29.test', expires_in: 3600 }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    assertEquals(await fcmAccessToken(sa, 1_800_000_000_000), 'ya29.test');
+    assertEquals(await fcmAccessToken(sa, 1_800_000_060_000), 'ya29.test');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].url, 'https://oauth2.googleapis.com/token');
+  const jwt = new URLSearchParams(calls[0].body).get('assertion')!;
+  const [h, c, s] = jwt.split('.');
+  const dec = (x: string) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
+  const claims = JSON.parse(new TextDecoder().decode(dec(c)));
+  assertEquals(claims.iss, sa.client_email);
+  assertEquals(claims.scope, 'https://www.googleapis.com/auth/firebase.messaging');
+  assertEquals(claims.exp - claims.iat, 3600);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pair.publicKey, dec(s), new TextEncoder().encode(`${h}.${c}`));
+  assertEquals(ok, true);
+});
+
+Deno.test('FCM : message Android prioritaire sur le canal « rappels »', () => {
+  const m = fcmMessage('tok', { title: 'Dentiste', body: 'Dans 1 h · 14:30', url: '/evenement?id=e1', tag: 'e1:60' });
+  assertEquals(m.message.token, 'tok');
+  assertEquals(m.message.notification, { title: 'Dentiste', body: 'Dans 1 h · 14:30' });
+  assertEquals(m.message.data, { url: '/evenement?id=e1' });
+  assertEquals(m.message.android.priority, 'HIGH');
+  assertEquals(m.message.android.notification.channel_id, 'rappels');
+  assertEquals(m.message.android.notification.tag, 'e1:60');
 });
