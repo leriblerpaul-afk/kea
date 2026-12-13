@@ -72,5 +72,32 @@ select has_table_privilege('service_role', 'public.events', 'select')
    and has_table_privilege('service_role', 'public.reminder_log', 'insert')
    and has_function_privilege('service_role', 'public.vapid_keys()', 'execute') as droits_serveur;
 select count(*) as tables_temps_reel from pg_publication_tables where pubname = 'supabase_realtime';
+
+-- Médicaments : Alice active le rappel, le serveur crée une prise, seule Alice la voit et y répond
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.med_settings (couple_id, enabled) select public.my_couple_id(), true;
+reset role;
+insert into public.med_doses (id, user_id, day, slot, shift, due_at)
+  values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-00000000000a', current_date, 1, 'matin', now());
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+select count(*) as prises_vues_par_eve from public.med_doses;
+\set ON_ERROR_STOP 0
+select public.answer_med_dose('22222222-2222-2222-2222-222222222222', true);
+update public.med_doses set status = 'taken';
+select token from public.med_doses;
+\set ON_ERROR_STOP 1
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select count(*) as prises_alice from public.med_doses where status = 'pending';
+\set ON_ERROR_STOP 0
+select token from public.med_doses;
+\set ON_ERROR_STOP 1
+select public.answer_med_dose('22222222-2222-2222-2222-222222222222', false) as reponse_alice;
+select count(*) as reglages_alice from public.med_settings where enabled;
+reset role;
+select has_table_privilege('service_role', 'public.med_doses', 'update')
+   and has_table_privilege('service_role', 'public.shift_templates', 'select')
+   and has_table_privilege('service_role', 'public.med_settings', 'select') as droits_medicaments;
 set role anon;
 select public.keep_alive() is not null as keep_alive_ok;

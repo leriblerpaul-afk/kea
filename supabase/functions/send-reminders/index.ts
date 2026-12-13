@@ -6,6 +6,7 @@
 //   POST {}                → envoie les rappels arrivés à échéance
 //   POST { setup: true }   → crée les clés VAPID si besoin et programme la tâche pg_cron
 //   POST { test: endpoint } → notification d'essai vers un abonnement enregistré
+//   POST { dose, token, taken } → réponse « pris / pas pris » depuis une notification (navigateur)
 // Fichier unique, à coller dans Supabase › Edge Functions (voir docs/RAPPELS.md).
 // Aucune clé secrète ici : SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -21,6 +22,8 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+type Payload = { title: string; body: string; url?: string; tag?: string; med?: { id: string; token: string; answer: string } };
 
 interface SubRow {
   endpoint: string;
@@ -184,7 +187,7 @@ export function fcmMessage(token: string, payload: { title: string; body: string
   };
 }
 
-async function pushFcm(sub: SubRow, payload: { title: string; body: string; url?: string; tag?: string }): Promise<'ok' | 'gone' | 'error'> {
+async function pushFcm(sub: SubRow, payload: Payload): Promise<'ok' | 'gone' | 'error'> {
   const sa = serviceAccount();
   if (!sa) {
     console.error('FCM_SERVICE_ACCOUNT absent : rappel Android non envoyé');
@@ -211,9 +214,194 @@ async function pushFcm(sub: SubRow, payload: { title: string; body: string; url?
   return 'error';
 }
 
+// ---------- médicaments : deux prises par jour selon le créneau de travail ----------
+
+export type Shift = 'matin' | 'journee' | 'soir' | 'nuit' | 'repos';
+/** Heures des deux prises (heure de Paris) selon le créneau qui commence ce jour-là. */
+export const MED_TIMES: Record<Shift, [string, string]> = {
+  matin: ['05:30', '20:00'],
+  journee: ['07:00', '21:00'],
+  soir: ['08:00', '21:30'],
+  nuit: ['07:00', '20:00'],
+  repos: ['07:00', '21:00'],
+};
+export const MED_REPEAT_MIN = 15; // relance tant qu'il n'y a pas de réponse…
+export const MED_REPEAT_FOR_MIN = 120; // … pendant 2 h au plus (pas de relances toute la nuit)
+
+/** « Matin », « Journée », « Soir », « Nuit » (noms des créneaux types) → type de journée. */
+export function shiftKind(name: string | null | undefined): Shift | null {
+  const n = (name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  if (n.startsWith('mat')) return 'matin';
+  if (n.startsWith('jour')) return 'journee';
+  if (n.startsWith('soir')) return 'soir';
+  if (n.startsWith('nuit')) return 'nuit';
+  return null;
+}
+
+/** Jour à Paris (AAAA-MM-JJ) d'un instant. */
+export function parisDay(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+export function addDay(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Instant correspondant à « jour + HH:MM » heure de Paris (gère l'heure d'été). */
+export function parisAt(day: string, hhmm: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  const [h, mi] = hhmm.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, mi);
+  let at = new Date(wall - parisOffset(new Date(wall)) * 60000);
+  at = new Date(wall - parisOffset(at) * 60000);
+  return at;
+}
+
+/** Créneau du jour : le premier créneau reconnu qui commence ce jour-là, sinon « repos ». */
+export function dayShift(day: string, shifts: { start_at: string; name: string | null }[]): Shift {
+  const mine = shifts
+    .filter((s) => shiftKind(s.name) && parisDay(new Date(s.start_at)) === day)
+    .sort((a, b) => a.start_at.localeCompare(b.start_at));
+  return mine.length ? shiftKind(mine[0].name)! : 'repos';
+}
+
+export interface PlannedDose {
+  day: string;
+  slot: 1 | 2;
+  shift: Shift;
+  dueAt: Date;
+}
+
+/** Prises d'hier et d'aujourd'hui, dans l'ordre. */
+export function medPlan(now: Date, shifts: { start_at: string; name: string | null }[]): PlannedDose[] {
+  const today = parisDay(now);
+  const out: PlannedDose[] = [];
+  for (const day of [addDay(today, -1), today]) {
+    const shift = dayShift(day, shifts);
+    MED_TIMES[shift].forEach((t, i) => out.push({ day, slot: (i + 1) as 1 | 2, shift, dueAt: parisAt(day, t) }));
+  }
+  return out.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
+}
+
+const hhmm = (at: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(at);
+
+export function medBody(dose: { slot: number; due_at: string }, previous: { status: string; due_at: string } | null, repeat: boolean): string {
+  const which = dose.slot === 1 ? 'du matin' : 'du soir';
+  let text = `${repeat ? 'Toujours en attente · ' : ''}Prise ${which} (${hhmm(new Date(dose.due_at))}). Touche pour répondre « pris » ou « pas pris ».`;
+  if (previous && (previous.status === 'missed' || previous.status === 'pending')) {
+    text += `\n⚠️ La prise de ${hhmm(new Date(previous.due_at))} n'a pas été validée.`;
+  }
+  return text;
+}
+
+/** Doit-on (re)notifier cette prise maintenant ? */
+export function medShouldSend(dose: { status: string; due_at: string; last_sent_at: string | null }, now: Date): boolean {
+  if (dose.status !== 'pending') return false;
+  const due = new Date(dose.due_at).getTime();
+  if (now.getTime() < due || now.getTime() - due > MED_REPEAT_FOR_MIN * 60000) return false;
+  return !dose.last_sent_at || now.getTime() - new Date(dose.last_sent_at).getTime() >= MED_REPEAT_MIN * 60000 - 30_000;
+}
+
+interface DoseRow {
+  id: string;
+  user_id: string;
+  day: string;
+  slot: number;
+  due_at: string;
+  status: string;
+  sent_count: number;
+  last_sent_at: string | null;
+  token: string;
+}
+
+async function sendMeds(now = new Date()): Promise<number> {
+  const { data: settings, error } = await db.from('med_settings').select('user_id, couple_id').eq('enabled', true);
+  if (error) {
+    // Section 11 du script SQL pas encore lancée : les rappels d'événements continuent.
+    if (/med_settings/.test(error.message)) return 0;
+    throw new Error(`med_settings : ${error.message}`);
+  }
+  if (!settings?.length) return 0;
+  const users = settings.map((s) => s.user_id as string);
+  const today = parisDay(now);
+
+  const { data: shiftEvents } = await db
+    .from('events')
+    .select('owner_id, start_at, shift_template_id')
+    .in('owner_id', users)
+    .not('shift_template_id', 'is', null)
+    .is('deleted_at', null)
+    .gte('start_at', parisAt(addDay(today, -1), '00:00').toISOString())
+    .lt('start_at', parisAt(addDay(today, 1), '00:00').toISOString());
+  const templateIds = [...new Set((shiftEvents ?? []).map((e) => e.shift_template_id as string))];
+  const { data: templates } = templateIds.length ? await db.from('shift_templates').select('id, name').in('id', templateIds) : { data: [] };
+  const nameOf = new Map((templates ?? []).map((t) => [t.id as string, t.name as string]));
+  const { data: subs } = await db.from('push_subscriptions').select('endpoint, user_id, couple_id, p256dh, auth').in('user_id', users);
+
+  let sent = 0;
+  for (const user of users) {
+    const shifts = (shiftEvents ?? []).filter((e) => e.owner_id === user).map((e) => ({ start_at: e.start_at as string, name: nameOf.get(e.shift_template_id as string) ?? null }));
+    const due = medPlan(now, shifts).filter((d) => d.dueAt <= now);
+    const latest = due.at(-1);
+    if (!latest) continue;
+
+    // Crée la prise en cours (une seule : pas de rattrapage en rafale), les précédentes sans réponse passent « manquées ».
+    await db
+      .from('med_doses')
+      .upsert({ user_id: user, day: latest.day, slot: latest.slot, shift: latest.shift, due_at: latest.dueAt.toISOString() }, { onConflict: 'user_id,day,slot', ignoreDuplicates: true });
+    await db.from('med_doses').update({ status: 'missed' }).eq('user_id', user).eq('status', 'pending').lt('due_at', latest.dueAt.toISOString());
+
+    const { data: rows } = await db
+      .from('med_doses')
+      .select('id, user_id, day, slot, due_at, status, sent_count, last_sent_at, token')
+      .eq('user_id', user)
+      .lte('due_at', latest.dueAt.toISOString())
+      .order('due_at', { ascending: false })
+      .limit(2);
+    const [dose, previous] = (rows ?? []) as DoseRow[];
+    if (!dose || !medShouldSend(dose, now)) continue;
+
+    // Réserve l'envoi (un seul passage du cron gagne).
+    const { data: claimed } = await db
+      .from('med_doses')
+      .update({ last_sent_at: now.toISOString(), sent_count: dose.sent_count + 1 })
+      .eq('id', dose.id)
+      .eq('sent_count', dose.sent_count)
+      .eq('status', 'pending')
+      .select('id');
+    if (!claimed?.length) continue;
+
+    const payload: Payload = {
+      title: '💊 Médicaments',
+      body: medBody(dose, previous ?? null, dose.sent_count > 0),
+      url: `/medicament?id=${dose.id}`,
+      tag: `med:${dose.id}`,
+      med: { id: dose.id, token: dose.token, answer: `${SUPABASE_URL}/functions/v1/send-reminders` },
+    };
+    for (const s of ((subs ?? []) as SubRow[]).filter((s) => s.user_id === user)) {
+      if ((await push(s, payload)) === 'ok') sent++;
+    }
+  }
+  return sent;
+}
+
+/** Réponse depuis les boutons d'une notification (navigateur) : le jeton de la prise sert de preuve. */
+async function answerFromNotification(input: { dose?: unknown; token?: unknown; taken?: unknown }): Promise<boolean> {
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (typeof input.dose !== 'string' || typeof input.token !== 'string' || !uuid.test(input.dose) || !uuid.test(input.token)) return false;
+  const { data } = await db
+    .from('med_doses')
+    .update({ status: input.taken === true ? 'taken' : 'skipped', answered_at: new Date().toISOString() })
+    .eq('id', input.dose)
+    .eq('token', input.token)
+    .select('id');
+  return !!data?.length;
+}
+
 // ---------- envoi ----------
 
-async function push(sub: SubRow, payload: { title: string; body: string; url?: string; tag?: string }): Promise<'ok' | 'gone' | 'error'> {
+async function push(sub: SubRow, payload: Payload): Promise<'ok' | 'gone' | 'error'> {
   if (sub.endpoint.startsWith('fcm:')) return pushFcm(sub, payload);
   try {
     const as = await appServer();
@@ -296,7 +484,19 @@ export async function handle(req: Request): Promise<Response> {
       const r = await push(sub as SubRow, { title: 'Tandem', body: 'Les rappels fonctionnent sur ce téléphone 🎉', url: '/reglages' });
       return json({ ok: r === 'ok', result: r }, r === 'ok' ? 200 : 502);
     }
-    return json({ ok: true, ...(await sendDue()) });
+    if (typeof input.dose === 'string') {
+      const ok = await answerFromNotification(input);
+      return json({ ok }, ok ? 200 : 404);
+    }
+    const now = new Date();
+    const events = await sendDue(now);
+    let meds = 0;
+    try {
+      meds = await sendMeds(now);
+    } catch (e) {
+      console.error('médicaments', e);
+    }
+    return json({ ok: true, ...events, meds });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);

@@ -64,20 +64,43 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Tandem', body: event.data ? event.data.text() : '' };
   }
+  const med = data.med || null;
   event.waitUntil(
     self.registration.showNotification(data.title || 'Tandem', {
       body: data.body || '',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       tag: data.tag || undefined,
-      data: { url: data.url || '/calendrier' },
+      data: { url: data.url || '/calendrier', med },
+      // Médicaments : reste affichée jusqu'à une réponse (navigateurs qui le permettent ; pas l'iPhone).
+      ...(med
+        ? {
+            requireInteraction: true,
+            renotify: true,
+            actions: [
+              { action: 'taken', title: '✅ Pris' },
+              { action: 'skipped', title: 'Pas pris' },
+            ],
+          }
+        : {}),
     }),
   );
 });
 
-/* Toucher la notification ouvre Tandem sur l'événement. */
+/* Toucher la notification ouvre Tandem sur l'événement (ou la prise de médicaments). */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const med = event.notification.data && event.notification.data.med;
+  if (med && (event.action === 'taken' || event.action === 'skipped')) {
+    event.waitUntil(
+      fetch(med.answer, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dose: med.id, token: med.token, taken: event.action === 'taken' }),
+      }).catch(() => {}),
+    );
+    return;
+  }
   const url = (event.notification.data && event.notification.data.url) || '/calendrier';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {

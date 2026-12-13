@@ -77,6 +77,31 @@ Touchez **Envoyer une notification d'essai** : elle arrive en 5 secondes.
 2. **Réglages › Rappels et notifications › Activer les rappels** › **Autoriser**.
 3. **Envoyer une notification d'essai**, puis fermez l'app : la notification doit arriver en quelques secondes.
 
+## 3. Rappels de médicaments (optionnel, par personne)
+
+Deux prises par jour, dont l'heure suit le créneau de travail **qui commence ce jour-là**
+(noms des créneaux types : Matin, Journée, Soir, Nuit) :
+
+| Créneau du jour | 1re prise | 2e prise |
+| --- | --- | --- |
+| Matin | 5 h 30 | 20 h |
+| Journée | 7 h | 21 h |
+| Soir | 8 h | 21 h 30 |
+| Nuit | 7 h | 20 h |
+| Aucun | 7 h | 21 h |
+
+Toucher la notification ouvre Tandem sur **Pris / Pas pris** (sur ordinateur et Android, les
+boutons sont aussi dans la notification). Sans réponse, elle revient toutes les 15 min pendant
+2 h ; la prise suivante arrive quand même et signale la précédente restée sans réponse.
+Une prise en attente s'affiche aussi en bandeau en haut du calendrier.
+
+Mise en place (une fois) :
+1. Supabase › **SQL Editor** : collez tout `supabase/schema.sql` (ou seulement la section 11) › **Run**.
+2. Supabase › Edge Functions › `send-reminders` › **Code** : remplacez tout par la dernière version de
+   `supabase/functions/send-reminders/index.ts` › **Deploy**.
+3. Sur le téléphone concerné : **Réglages › Rappels et notifications**, rappels activés, puis
+   interrupteur **Rappels de médicaments**.
+
 ## Dépannage
 
 - **iPhone : « Ouvre Tandem depuis l'icône »** : l'app est ouverte dans Safari. Supprimez l'onglet,

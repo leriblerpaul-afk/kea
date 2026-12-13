@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Switch, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { ReminderPicker } from '@/components/ReminderPicker';
@@ -17,11 +18,18 @@ import {
   syncReminders,
   type NotificationStatus,
 } from '@/lib/notifications';
+import { getMedEnabled, MED_TIMES, setMedEnabled } from '@/lib/meds';
 import { getDefaultReminders, setDefaultReminders } from '@/lib/reminderPrefs';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useColors } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
+
+/** « 05:30 » → « 5 h 30 », « 07:00 » → « 7 h ». */
+const hour = (t: string) => {
+  const [h, m] = t.split(':');
+  return `${Number(h)} h${m === '00' ? '' : ` ${m}`}`;
+};
 
 /** Rappels : activation sur ce téléphone, rappels proposés par défaut, essai. */
 export default function RappelsScreen() {
@@ -33,8 +41,13 @@ export default function RappelsScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [serverReady, setServerReady] = useState<boolean | null>(null);
+  const [med, setMed] = useState<boolean | null | undefined>(undefined); // null : script SQL à lancer
+  const [medError, setMedError] = useState<string | null>(null);
 
-  const refresh = () => notificationStatus().then(setStatus).catch(() => setStatus({ supported: false, enabled: false }));
+  const refresh = () =>
+    notificationStatus()
+      .then(setStatus)
+      .catch(() => setStatus({ supported: false, enabled: false }));
   useEffect(() => {
     refresh();
     // La colonne « reminders » existe-t-elle côté Supabase ? (script SQL de docs/RAPPELS.md)
@@ -44,6 +57,21 @@ export default function RappelsScreen() {
       .limit(1)
       .then(({ error }) => setServerReady(!error || !/reminders/.test(error.message)));
   }, []);
+  useEffect(() => {
+    if (session) getMedEnabled(session.user.id).then(setMed, () => setMed(null));
+  }, [session]);
+
+  async function toggleMed(next: boolean) {
+    if (!session || !profile?.couple_id) return;
+    setMed(next);
+    setMedError(null);
+    try {
+      await setMedEnabled(session.user.id, profile.couple_id, next);
+    } catch (e) {
+      setMed(!next);
+      setMedError(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   async function toggle() {
     if (!session || !profile?.couple_id) return;
@@ -90,7 +118,9 @@ export default function RappelsScreen() {
       {serverReady === false ? (
         <Card style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center', borderColor: c.danger, borderWidth: 1 }}>
           <Icon name="close" color={c.danger} />
-          <Text style={{ flex: 1 }}>Supabase n'est pas encore à jour : lancez le script SQL de docs/RAPPELS.md. En attendant, les rappels restent sur ce téléphone.</Text>
+          <Text style={{ flex: 1 }}>
+            Supabase n'est pas encore à jour : lancez le script SQL de docs/RAPPELS.md. En attendant, les rappels restent sur ce téléphone.
+          </Text>
         </Card>
       ) : null}
 
@@ -103,7 +133,12 @@ export default function RappelsScreen() {
         </View>
         <Text tone="muted">{status?.supported === false && status.reason ? status.reason : how}</Text>
         {status?.supported !== false ? (
-          <Button title={status?.enabled ? 'Désactiver les rappels' : 'Activer les rappels'} kind={status?.enabled ? 'secondary' : 'primary'} onPress={toggle} loading={busy} />
+          <Button
+            title={status?.enabled ? 'Désactiver les rappels' : 'Activer les rappels'}
+            kind={status?.enabled ? 'secondary' : 'primary'}
+            onPress={toggle}
+            loading={busy}
+          />
         ) : null}
         {status?.enabled ? <Button title="Envoyer une notification d'essai" kind="ghost" onPress={test} disabled={busy} /> : null}
         {status?.enabled && !status.server && status.exact === false ? (
@@ -128,6 +163,52 @@ export default function RappelsScreen() {
         <Text variant="caption" tone="muted">
           Modifiables pour chaque événement. Un événement commun prévient vos deux téléphones, un événement perso seulement le sien.
         </Text>
+      </Card>
+
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Text style={{ fontSize: 20 }}>💊</Text>
+          <Text variant="label" style={{ flex: 1 }}>
+            Rappels de médicaments
+          </Text>
+          <Switch
+            value={!!med}
+            onValueChange={toggleMed}
+            disabled={med === null || med === undefined}
+            trackColor={{ true: c.primary, false: c.border }}
+            accessibilityLabel="Rappels de médicaments"
+          />
+        </View>
+        <Text tone="muted">
+          Pour toi seulement. Deux prises par jour, à des heures qui suivent ton créneau du jour dans le calendrier. Sans réponse, la notification
+          revient toutes les 15 min (2 h au plus).
+        </Text>
+        <View style={{ gap: 6 }}>
+          {MED_TIMES.map((m) => (
+            <View key={m.shift} style={{ flexDirection: 'row' }}>
+              <Text style={{ flex: 1 }}>{m.label}</Text>
+              <Text tone="muted">
+                {hour(m.times[0])} et {hour(m.times[1])}
+              </Text>
+            </View>
+          ))}
+        </View>
+        {med && !status?.enabled ? (
+          <Text variant="caption" tone="danger">
+            Active aussi les rappels ci-dessus, sinon ce téléphone ne recevra rien.
+          </Text>
+        ) : null}
+        {med === null ? (
+          <Text variant="caption" tone="danger">
+            Supabase n'est pas encore à jour : lancez la section 11 du script SQL (docs/RAPPELS.md).
+          </Text>
+        ) : null}
+        {medError ? (
+          <Text variant="caption" tone="danger">
+            {medError}
+          </Text>
+        ) : null}
+        <Button title="Voir les prises" kind="ghost" onPress={() => router.push('/medicament')} />
       </Card>
     </SubScreen>
   );
