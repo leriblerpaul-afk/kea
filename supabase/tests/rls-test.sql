@@ -102,6 +102,12 @@ select public.answer_med_dose('22222222-2222-2222-2222-222222222222', true);
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select public.answer_med_dose('22222222-2222-2222-2222-222222222222', false) as reponse_alice;
 select count(*) as reglages_alice from public.med_settings where enabled;
+-- Bob suit Alice en soutien, puis efface son propre historique (pas celui d'Alice)
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into public.med_settings (couple_id, enabled, follow) select public.my_couple_id(), false, true;
+select public.clear_my_med_doses() as effacees_par_bob;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select count(*) as prises_alice_apres from public.med_doses;
 reset role;
 select has_table_privilege('service_role', 'public.med_doses', 'update')
    and has_table_privilege('service_role', 'public.shift_templates', 'select')

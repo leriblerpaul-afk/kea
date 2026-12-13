@@ -18,7 +18,7 @@ import {
   syncReminders,
   type NotificationStatus,
 } from '@/lib/notifications';
-import { getMedEnabled, MED_TIMES, setMedEnabled } from '@/lib/meds';
+import { getMedEnabled, getMedFollow, MED_TIMES, setMedEnabled, setMedFollow } from '@/lib/meds';
 import { getDefaultReminders, setDefaultReminders } from '@/lib/reminderPrefs';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
@@ -35,7 +35,8 @@ const hour = (t: string) => {
 export default function RappelsScreen() {
   const c = useColors();
   const { store } = useData();
-  const { session, profile } = useAuth();
+  const { session, profile, partner } = useAuth();
+  const partnerName = partner?.display_name || 'ta moitié';
   const [status, setStatus] = useState<NotificationStatus | null>(null);
   const [defaults, setDefaults] = useState<number[]>(() => getDefaultReminders());
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,7 @@ export default function RappelsScreen() {
   const [serverReady, setServerReady] = useState<boolean | null>(null);
   const [med, setMed] = useState<boolean | null | undefined>(undefined); // null : script SQL à lancer
   const [medError, setMedError] = useState<string | null>(null);
+  const [follow, setFollow] = useState<boolean | null | undefined>(undefined);
 
   const refresh = () =>
     notificationStatus()
@@ -59,7 +61,20 @@ export default function RappelsScreen() {
   }, []);
   useEffect(() => {
     if (session) getMedEnabled(session.user.id).then(setMed, () => setMed(null));
+    if (session) getMedFollow(session.user.id).then(setFollow, () => setFollow(null));
   }, [session]);
+
+  async function toggleFollow(next: boolean) {
+    if (!session || !profile?.couple_id) return;
+    setFollow(next);
+    setMedError(null);
+    try {
+      await setMedFollow(session.user.id, profile.couple_id, next);
+    } catch (e) {
+      setFollow(!next);
+      setMedError(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   async function toggleMed(next: boolean) {
     if (!session || !profile?.couple_id) return;
@@ -193,7 +208,31 @@ export default function RappelsScreen() {
             </View>
           ))}
         </View>
-        {med && !status?.enabled ? (
+        {partner ? (
+          <View style={{ gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: c.border }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Text variant="label" style={{ flex: 1 }}>
+                Soutien : prévenu des prises de {partnerName}
+              </Text>
+              <Switch
+                value={!!follow}
+                onValueChange={toggleFollow}
+                disabled={follow === null || follow === undefined}
+                trackColor={{ true: c.primary, false: c.border }}
+                accessibilityLabel={`Être prévenu des prises de ${partnerName}`}
+              />
+            </View>
+            <Text variant="caption" tone="muted">
+              Une notification à l'heure de chacune de ses prises, sans relance. Tu vois si elle est prise, sans pouvoir répondre à sa place.
+            </Text>
+            {follow === null && med !== null ? (
+              <Text variant="caption" tone="danger">
+                Supabase n'est pas encore à jour : relancez le script SQL.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {(med || follow) && !status?.enabled ? (
           <Text variant="caption" tone="danger">
             Active aussi les rappels ci-dessus, sinon ce téléphone ne recevra rien.
           </Text>

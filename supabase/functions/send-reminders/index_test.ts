@@ -10,7 +10,7 @@ import type { EventRow } from './index.ts';
 Deno.env.set('SUPABASE_URL', 'https://test.supabase.co');
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test');
 (Deno as unknown as { serve: unknown }).serve = () => {};
-const { body, dueReminders, reminderBase, serviceAccount, fcmAccessToken, fcmMessage, shiftKind, parisAt, parisDay, medPlan, medBody, medShouldSend } = await import('./index.ts');
+const { body, dueReminders, reminderBase, serviceAccount, fcmAccessToken, fcmMessage, shiftKind, parisAt, parisDay, medPlan, medBody, medShouldSend, medFollowBody } = await import('./index.ts');
 
 const ev = (p: Partial<EventRow>): EventRow => ({
   id: 'e1', couple_id: 'c', title: 'Dentiste', start_at: '2027-01-15T13:30:00Z', all_day: false,
@@ -181,4 +181,8 @@ Deno.test('médicaments : texte, avec alerte si la prise précédente est sans r
     "Toujours en attente · Prise du soir (20:00). Touche pour répondre « pris » ou « pas pris ».\n⚠️ La prise de 05:30 n'a pas été validée.",
   );
   assertEquals(medBody({ slot: 2, due_at: '2027-01-15T19:00:00Z' }, { status: 'skipped', due_at: '2027-01-15T04:30:00Z' }, false).includes('⚠️'), false);
+});
+
+Deno.test('médicaments : texte pour la personne en soutien', () => {
+  assertEquals(medFollowBody({ slot: 2, due_at: '2027-01-15T19:00:00Z' }), 'Prise du soir (20:00). Tu verras dans Tandem si elle est prise.');
 });

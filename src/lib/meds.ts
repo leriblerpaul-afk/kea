@@ -42,6 +42,24 @@ export async function setMedEnabled(userId: string, coupleId: string, enabled: b
   if (error) throw new Error(error.message);
 }
 
+/** Soutien : être prévenu des prises de l'autre (lecture seule). null : script SQL à relancer. */
+export async function getMedFollow(userId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.from('med_settings').select('follow').eq('user_id', userId).maybeSingle();
+  if (error) return null;
+  return data?.follow ?? false;
+}
+
+export async function setMedFollow(userId: string, coupleId: string, follow: boolean): Promise<void> {
+  const { error } = await supabase.from('med_settings').upsert({ user_id: userId, couple_id: coupleId, follow }, { onConflict: 'user_id' });
+  if (error) throw new Error(error.message);
+}
+
+/** Efface toutes ses propres prises (pas celles de l'autre). */
+export async function clearMyDoses(): Promise<void> {
+  const { error } = await supabase.rpc('clear_my_med_doses');
+  if (error) throw new Error(error.message);
+}
+
 export async function getDose(id: string): Promise<Dose | null> {
   const { data } = await supabase.from('med_doses').select(COLUMNS).eq('id', id).maybeSingle();
   return (data as Dose | null) ?? null;
