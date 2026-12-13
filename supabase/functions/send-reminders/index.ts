@@ -258,12 +258,19 @@ export function parisAt(day: string, hhmm: string): Date {
   return at;
 }
 
-/** Créneau du jour : le premier créneau reconnu qui commence ce jour-là, sinon « repos ». */
-export function dayShift(day: string, shifts: { start_at: string; name: string | null }[]): Shift {
-  const mine = shifts
-    .filter((s) => shiftKind(s.name) && parisDay(new Date(s.start_at)) === day)
-    .sort((a, b) => a.start_at.localeCompare(b.start_at));
-  return mine.length ? shiftKind(mine[0].name)! : 'repos';
+type ShiftRow = { start_at: string; name: string | null };
+
+function firstShift(day: string, shifts: ShiftRow[]): Shift | null {
+  const found = shifts.filter((s) => shiftKind(s.name) && parisDay(new Date(s.start_at)) === day).sort((a, b) => a.start_at.localeCompare(b.start_at));
+  return found.length ? shiftKind(found[0].name) : null;
+}
+
+/**
+ * Créneau du jour : le premier créneau reconnu qui commence ce jour-là, d'abord parmi ceux
+ * de la personne, sinon parmi ceux du couple (un seul des deux a souvent des créneaux) ; sinon « repos ».
+ */
+export function dayShift(day: string, own: ShiftRow[], couple: ShiftRow[] = []): Shift {
+  return firstShift(day, own) ?? firstShift(day, couple) ?? 'repos';
 }
 
 export interface PlannedDose {
@@ -274,11 +281,11 @@ export interface PlannedDose {
 }
 
 /** Prises d'hier et d'aujourd'hui, dans l'ordre. */
-export function medPlan(now: Date, shifts: { start_at: string; name: string | null }[]): PlannedDose[] {
+export function medPlan(now: Date, own: ShiftRow[], couple: ShiftRow[] = []): PlannedDose[] {
   const today = parisDay(now);
   const out: PlannedDose[] = [];
   for (const day of [addDay(today, -1), today]) {
-    const shift = dayShift(day, shifts);
+    const shift = dayShift(day, own, couple);
     MED_TIMES[shift].forEach((t, i) => out.push({ day, slot: (i + 1) as 1 | 2, shift, dueAt: parisAt(day, t) }));
   }
   return out.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
@@ -324,12 +331,13 @@ async function sendMeds(now = new Date()): Promise<number> {
   }
   if (!settings?.length) return 0;
   const users = settings.map((s) => s.user_id as string);
+  const coupleOf = new Map(settings.map((s) => [s.user_id as string, s.couple_id as string]));
   const today = parisDay(now);
 
   const { data: shiftEvents } = await db
     .from('events')
-    .select('owner_id, start_at, shift_template_id')
-    .in('owner_id', users)
+    .select('couple_id, owner_id, start_at, shift_template_id, title')
+    .in('couple_id', [...new Set(coupleOf.values())])
     .not('shift_template_id', 'is', null)
     .is('deleted_at', null)
     .gte('start_at', parisAt(addDay(today, -1), '00:00').toISOString())
@@ -341,8 +349,16 @@ async function sendMeds(now = new Date()): Promise<number> {
 
   let sent = 0;
   for (const user of users) {
-    const shifts = (shiftEvents ?? []).filter((e) => e.owner_id === user).map((e) => ({ start_at: e.start_at as string, name: nameOf.get(e.shift_template_id as string) ?? null }));
-    const due = medPlan(now, shifts).filter((d) => d.dueAt <= now);
+    const row = (e: Record<string, unknown>): ShiftRow => ({
+      start_at: e.start_at as string,
+      name: nameOf.get(e.shift_template_id as string) ?? (e.title as string | null),
+    });
+    const ofCouple = (shiftEvents ?? []).filter((e) => e.couple_id === coupleOf.get(user));
+    const due = medPlan(
+      now,
+      ofCouple.filter((e) => e.owner_id === user).map(row),
+      ofCouple.map(row),
+    ).filter((d) => d.dueAt <= now);
     const latest = due.at(-1);
     if (!latest) continue;
 

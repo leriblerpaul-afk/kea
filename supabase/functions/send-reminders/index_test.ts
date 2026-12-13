@@ -156,6 +156,10 @@ Deno.test('médicaments : horaires selon le créneau qui commence ce jour-là', 
   assertEquals(plan, ['2027-01-14 1 nuit 06:00', '2027-01-14 2 nuit 19:00', '2027-01-15 1 matin 04:30', '2027-01-15 2 matin 19:00']);
   // aucun créneau : 7 h et 21 h
   assertEquals(medPlan(now, []).slice(2).map((d) => d.dueAt.toISOString().slice(11, 16)), ['06:00', '20:00']);
+  // créneau de l'autre personne du couple quand on n'en a pas soi-même ; le sien d'abord sinon
+  const partner = [{ start_at: '2027-01-15T19:45:00Z', name: 'Nuit' }]; // nuit à 20 h 45
+  assertEquals(medPlan(now, [], partner).slice(2).map((d) => `${d.shift} ${d.dueAt.toISOString().slice(11, 16)}`), ['nuit 06:00', 'nuit 19:00']);
+  assertEquals(medPlan(now, [{ start_at: '2027-01-15T08:00:00Z', name: 'Journée' }], partner)[2].shift, 'journee');
   // soir : 8 h et 21 h 30
   assertEquals(medPlan(now, [{ start_at: '2027-01-15T13:00:00Z', name: 'Soir' }]).slice(2).map((d) => d.dueAt.toISOString().slice(11, 16)), ['07:00', '20:30']);
 });
