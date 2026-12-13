@@ -770,10 +770,14 @@ create table if not exists public.med_doses (
 );
 create index if not exists med_doses_pending_idx on public.med_doses (user_id, due_at) where status = 'pending';
 alter table public.med_doses enable row level security;
+-- Chacun voit ses prises et celles de l'autre (lecture seule) ; seule la personne concernée répond.
 drop policy if exists "mes prises" on public.med_doses;
 create policy "mes prises" on public.med_doses
   for select to authenticated
-  using (user_id = auth.uid());
+  using (
+    user_id = auth.uid()
+    or exists (select 1 from public.profiles p where p.id = med_doses.user_id and p.couple_id = public.my_couple_id())
+  );
 revoke all on public.med_doses from anon, authenticated;
 grant select (id, user_id, day, slot, shift, due_at, status, answered_at) on public.med_doses to authenticated;
 

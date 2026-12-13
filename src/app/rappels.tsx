@@ -180,8 +180,8 @@ export default function RappelsScreen() {
           />
         </View>
         <Text tone="muted">
-          Pour toi seulement. Deux prises par jour, à des heures qui suivent ton créneau du jour dans le calendrier. Sans réponse, la notification
-          revient toutes les 15 min (2 h au plus).
+          Pour toi seulement (l'autre voit tes prises, sans pouvoir y répondre). Deux prises par jour, à des heures qui suivent ton créneau du jour
+          dans le calendrier. Sans réponse, la notification revient toutes les 15 min (2 h au plus).
         </Text>
         <View style={{ gap: 6 }}>
           {MED_TIMES.map((m) => (

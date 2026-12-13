@@ -30,6 +30,7 @@ expect tables_temps_reel 9
 expect keep_alive_ok t
 expect prises_vues_par_eve 0
 expect prises_alice 1
+expect prises_vues_par_bob 1
 expect reponse_alice skipped
 expect reglages_alice 1
 expect droits_medicaments t
