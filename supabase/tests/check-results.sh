@@ -28,5 +28,10 @@ expect cles_protegees t
 expect droits_serveur t
 expect tables_temps_reel 9
 expect keep_alive_ok t
+expect prises_vues_par_eve 0
+expect prises_alice 1
+expect reponse_alice skipped
+expect reglages_alice 1
+expect droits_medicaments t
 grep -q "Cet espace a déjà deux membres" "$f" || { echo "ÉCHEC : Ève a pu rejoindre l'espace"; exit 1; }
 echo "Toutes les vérifications SQL sont passées."

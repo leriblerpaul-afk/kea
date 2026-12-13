@@ -11,6 +11,7 @@ import { TimeGrid, weekDays } from '@/components/calendar/TimeGrid';
 import { useCalendarData, useMembers, type CalendarView } from '@/components/calendar/useCalendar';
 import { YearView } from '@/components/calendar/YearView';
 import { Icon } from '@/components/Icon';
+import { MedBanner } from '@/components/MedBanner';
 import { SyncBadge } from '@/components/SyncBadge';
 import { TAB_BAR_SPACE } from '@/components/TabBar';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -158,6 +159,7 @@ export default function CalendrierScreen() {
             </Text>
           </Pressable>
         </View>
+        <MedBanner />
       </View>
 
       {/* Contenu */}

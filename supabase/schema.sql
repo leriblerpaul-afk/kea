@@ -726,3 +726,81 @@ end;
 $$;
 revoke all on function public.schedule_reminders(text) from public, anon, authenticated;
 grant execute on function public.schedule_reminders(text) to service_role;
+
+-- ---------------------------------------------------------------------
+-- 11. Rappels de médicaments
+--     Deux prises par jour, à des heures qui suivent le créneau de travail
+--     du jour (Matin, Journée, Soir, Nuit ou aucun). La fonction send-reminders
+--     crée chaque prise à son heure et relance tant qu'elle n'a pas de réponse.
+-- ---------------------------------------------------------------------
+
+-- Réglage personnel (chacun active pour lui-même)
+create table if not exists public.med_settings (
+  user_id    uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  couple_id  uuid not null references public.couples (id) on delete cascade,
+  enabled    boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+drop trigger if exists set_updated_at on public.med_settings;
+create trigger set_updated_at before insert or update on public.med_settings
+  for each row execute function public.set_updated_at();
+alter table public.med_settings enable row level security;
+drop policy if exists "mon réglage" on public.med_settings;
+create policy "mon réglage" on public.med_settings
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and public.is_couple_member(couple_id));
+grant select, insert, update on public.med_settings to authenticated;
+
+-- Prises : créées par le serveur, validées par la personne (« pris » / « pas pris »)
+create table if not exists public.med_doses (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null references auth.users (id) on delete cascade,
+  day          date not null,          -- jour (heure de Paris)
+  slot         smallint not null check (slot in (1, 2)),
+  shift        text not null,          -- matin, journee, soir, nuit, repos
+  due_at       timestamptz not null,
+  status       text not null default 'pending' check (status in ('pending', 'taken', 'skipped', 'missed')),
+  answered_at  timestamptz,
+  sent_count   integer not null default 0,
+  last_sent_at timestamptz,
+  token        uuid not null default gen_random_uuid(), -- réponse depuis la notification (navigateur)
+  created_at   timestamptz not null default now(),
+  unique (user_id, day, slot)
+);
+create index if not exists med_doses_pending_idx on public.med_doses (user_id, due_at) where status = 'pending';
+alter table public.med_doses enable row level security;
+drop policy if exists "mes prises" on public.med_doses;
+create policy "mes prises" on public.med_doses
+  for select to authenticated
+  using (user_id = auth.uid());
+revoke all on public.med_doses from anon, authenticated;
+grant select (id, user_id, day, slot, shift, due_at, status, answered_at) on public.med_doses to authenticated;
+
+-- Réponse depuis l'app : seulement pour ses propres prises
+create or replace function public.answer_med_dose(dose_id uuid, taken boolean)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  result text;
+begin
+  update public.med_doses
+     set status = case when taken then 'taken' else 'skipped' end,
+         answered_at = now()
+   where id = dose_id and user_id = auth.uid()
+  returning status into result;
+  if result is null then
+    raise exception 'prise introuvable';
+  end if;
+  return result;
+end;
+$$;
+revoke all on function public.answer_med_dose(uuid, boolean) from public, anon;
+grant execute on function public.answer_med_dose(uuid, boolean) to authenticated;
+
+grant select on public.med_settings to service_role;
+grant select, insert, update on public.med_doses to service_role;
+grant select on public.shift_templates to service_role;

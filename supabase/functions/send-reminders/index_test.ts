@@ -10,7 +10,7 @@ import type { EventRow } from './index.ts';
 Deno.env.set('SUPABASE_URL', 'https://test.supabase.co');
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test');
 (Deno as unknown as { serve: unknown }).serve = () => {};
-const { body, dueReminders, reminderBase, serviceAccount, fcmAccessToken, fcmMessage } = await import('./index.ts');
+const { body, dueReminders, reminderBase, serviceAccount, fcmAccessToken, fcmMessage, shiftKind, parisAt, parisDay, medPlan, medBody, medShouldSend } = await import('./index.ts');
 
 const ev = (p: Partial<EventRow>): EventRow => ({
   id: 'e1', couple_id: 'c', title: 'Dentiste', start_at: '2027-01-15T13:30:00Z', all_day: false,
@@ -132,4 +132,49 @@ Deno.test('FCM : message Android prioritaire sur le canal « rappels »', () => 
   assertEquals(m.message.android.priority, 'HIGH');
   assertEquals(m.message.android.notification.channel_id, 'rappels');
   assertEquals(m.message.android.notification.tag, 'e1:60');
+});
+
+// ---------- médicaments ----------
+
+Deno.test('médicaments : noms des créneaux reconnus', () => {
+  assertEquals(['Matin', 'JOURNÉE', 'journee', 'Soir', 'Nuit', 'Garde', ''].map(shiftKind), ['matin', 'journee', 'journee', 'soir', 'nuit', null, null]);
+});
+
+Deno.test('médicaments : heure de Paris, hiver comme été', () => {
+  assertEquals(parisAt('2027-01-15', '05:30').toISOString(), '2027-01-15T04:30:00.000Z');
+  assertEquals(parisAt('2027-07-15', '21:30').toISOString(), '2027-07-15T19:30:00.000Z');
+  assertEquals(parisDay(new Date('2027-01-15T23:30:00Z')), '2027-01-16');
+});
+
+Deno.test('médicaments : horaires selon le créneau qui commence ce jour-là', () => {
+  const now = new Date('2027-01-15T12:00:00Z'); // 13 h à Paris
+  const shifts = [
+    { start_at: '2027-01-14T20:00:00Z', name: 'Nuit' }, // nuit commencée la veille à 21 h
+    { start_at: '2027-01-15T05:00:00Z', name: 'Matin' }, // matin à 6 h
+  ];
+  const plan = medPlan(now, shifts).map((d) => `${d.day} ${d.slot} ${d.shift} ${d.dueAt.toISOString().slice(11, 16)}`);
+  assertEquals(plan, ['2027-01-14 1 nuit 06:00', '2027-01-14 2 nuit 19:00', '2027-01-15 1 matin 04:30', '2027-01-15 2 matin 19:00']);
+  // aucun créneau : 7 h et 21 h
+  assertEquals(medPlan(now, []).slice(2).map((d) => d.dueAt.toISOString().slice(11, 16)), ['06:00', '20:00']);
+  // soir : 8 h et 21 h 30
+  assertEquals(medPlan(now, [{ start_at: '2027-01-15T13:00:00Z', name: 'Soir' }]).slice(2).map((d) => d.dueAt.toISOString().slice(11, 16)), ['07:00', '20:30']);
+});
+
+Deno.test('médicaments : relance toutes les 15 min pendant 2 h, puis stop', () => {
+  const d = (p: Partial<{ status: string; last_sent_at: string | null }>) => ({ status: 'pending', due_at: '2027-01-15T19:00:00Z', last_sent_at: null, ...p });
+  assertEquals(medShouldSend(d({}), new Date('2027-01-15T18:59:00Z')), false); // pas encore l'heure
+  assertEquals(medShouldSend(d({}), new Date('2027-01-15T19:00:00Z')), true);
+  assertEquals(medShouldSend(d({ last_sent_at: '2027-01-15T19:00:00Z' }), new Date('2027-01-15T19:10:00Z')), false);
+  assertEquals(medShouldSend(d({ last_sent_at: '2027-01-15T19:00:05Z' }), new Date('2027-01-15T19:15:00Z')), true);
+  assertEquals(medShouldSend(d({ status: 'taken' }), new Date('2027-01-15T19:15:00Z')), false);
+  assertEquals(medShouldSend(d({ last_sent_at: '2027-01-15T20:45:00Z' }), new Date('2027-01-15T21:01:00Z')), false); // > 2 h
+});
+
+Deno.test('médicaments : texte, avec alerte si la prise précédente est sans réponse', () => {
+  assertEquals(medBody({ slot: 1, due_at: '2027-01-15T04:30:00Z' }, null, false), 'Prise du matin (05:30). Touche pour répondre « pris » ou « pas pris ».');
+  assertEquals(
+    medBody({ slot: 2, due_at: '2027-01-15T19:00:00Z' }, { status: 'missed', due_at: '2027-01-15T04:30:00Z' }, true),
+    "Toujours en attente · Prise du soir (20:00). Touche pour répondre « pris » ou « pas pris ».\n⚠️ La prise de 05:30 n'a pas été validée.",
+  );
+  assertEquals(medBody({ slot: 2, due_at: '2027-01-15T19:00:00Z' }, { status: 'skipped', due_at: '2027-01-15T04:30:00Z' }, false).includes('⚠️'), false);
 });

@@ -30,8 +30,21 @@ export function SubScreen({ title, right, children, footer, scroll = true }: Sub
   );
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Retour" hitSlop={12} style={{ padding: 4 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          paddingTop: insets.top + spacing.sm,
+          paddingHorizontal: spacing.md,
+          paddingBottom: spacing.sm,
+        }}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/calendrier'))}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={12}
+          style={{ padding: 4 }}>
           <Icon name="chevron-left" color={c.text} size={26} />
         </Pressable>
         <Text variant="heading" style={{ flex: 1 }} numberOfLines={1} accessibilityRole="header">
