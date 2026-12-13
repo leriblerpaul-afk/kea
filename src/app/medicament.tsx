@@ -9,7 +9,8 @@ import { Card } from '@/components/ui/Card';
 import { SubScreen } from '@/components/ui/SubScreen';
 import { Text } from '@/components/ui/Text';
 import { celebrate } from '@/lib/celebrate';
-import { answerDose, doseLabel, getDose, latestDose, pendingDose, recentDoses, STATUS_LABEL, type Dose } from '@/lib/meds';
+import { Alert } from '@/lib/alert';
+import { answerDose, clearMyDoses, doseLabel, getDose, latestDose, pendingDose, recentDoses, STATUS_LABEL, type Dose } from '@/lib/meds';
 import { useAuth } from '@/providers/AuthProvider';
 import { useColors } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
@@ -141,6 +142,26 @@ export default function MedicamentScreen() {
       )}
 
       {history('Mes prises · 7 derniers jours', data?.mine ?? [])}
+      {(data?.mine.length ?? 0) > 0 ? (
+        <Button
+          title="Effacer mon historique"
+          kind="ghost"
+          small
+          onPress={() =>
+            Alert.alert('Effacer ton historique ?', `Tes prises enregistrées seront supprimées. Celles de ${partnerName} ne changent pas.`, [
+              {
+                text: 'Effacer',
+                style: 'destructive',
+                onPress: () =>
+                  clearMyDoses()
+                    .then(fetchAll)
+                    .then(setData, (e) => setError(String(e))),
+              },
+              { text: 'Annuler', style: 'cancel' },
+            ])
+          }
+        />
+      ) : null}
       {history(`Prises de ${partnerName} · 7 derniers jours`, data?.theirs ?? [])}
 
       {dose && !open ? (

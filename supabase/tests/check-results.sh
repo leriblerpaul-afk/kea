@@ -33,6 +33,8 @@ expect prises_alice 1
 expect prises_vues_par_bob 1
 expect reponse_alice skipped
 expect reglages_alice 1
+expect effacees_par_bob 0
+expect prises_alice_apres 1
 expect droits_medicaments t
 grep -q "Cet espace a déjà deux membres" "$f" || { echo "ÉCHEC : Ève a pu rejoindre l'espace"; exit 1; }
 echo "Toutes les vérifications SQL sont passées."

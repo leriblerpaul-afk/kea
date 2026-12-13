@@ -302,6 +302,10 @@ export function medBody(dose: { slot: number; due_at: string }, previous: { stat
   return text;
 }
 
+export function medFollowBody(dose: { slot: number; due_at: string }): string {
+  return `Prise ${dose.slot === 1 ? 'du matin' : 'du soir'} (${hhmm(new Date(dose.due_at))}). Tu verras dans Tandem si elle est prise.`;
+}
+
 /** Doit-on (re)notifier cette prise maintenant ? */
 export function medShouldSend(dose: { status: string; due_at: string; last_sent_at: string | null }, now: Date): boolean {
   if (dose.status !== 'pending') return false;
@@ -323,15 +327,19 @@ interface DoseRow {
 }
 
 async function sendMeds(now = new Date()): Promise<number> {
-  const { data: settings, error } = await db.from('med_settings').select('user_id, couple_id').eq('enabled', true);
+  // « * » : la colonne follow peut manquer tant que le script SQL n'a pas été relancé.
+  const { data: allSettings, error } = await db.from('med_settings').select('*');
   if (error) {
     // Section 11 du script SQL pas encore lancée : les rappels d'événements continuent.
     if (/med_settings/.test(error.message)) return 0;
     throw new Error(`med_settings : ${error.message}`);
   }
-  if (!settings?.length) return 0;
+  const settings = (allSettings ?? []).filter((s) => s.enabled === true);
+  if (!settings.length) return 0;
   const users = settings.map((s) => s.user_id as string);
   const coupleOf = new Map(settings.map((s) => [s.user_id as string, s.couple_id as string]));
+  // En soutien : prévenus des prises de l'autre, sans pouvoir y répondre.
+  const followers = (allSettings ?? []).filter((s) => s.follow === true);
   const today = parisDay(now);
 
   const { data: shiftEvents } = await db
@@ -345,7 +353,10 @@ async function sendMeds(now = new Date()): Promise<number> {
   const templateIds = [...new Set((shiftEvents ?? []).map((e) => e.shift_template_id as string))];
   const { data: templates } = templateIds.length ? await db.from('shift_templates').select('id, name').in('id', templateIds) : { data: [] };
   const nameOf = new Map((templates ?? []).map((t) => [t.id as string, t.name as string]));
-  const { data: subs } = await db.from('push_subscriptions').select('endpoint, user_id, couple_id, p256dh, auth').in('user_id', users);
+  const couples = [...new Set(coupleOf.values())];
+  const { data: subs } = await db.from('push_subscriptions').select('endpoint, user_id, couple_id, p256dh, auth').in('couple_id', couples);
+  const { data: profiles } = followers.length ? await db.from('profiles').select('id, display_name').in('id', users) : { data: [] };
+  const nameOf2 = new Map((profiles ?? []).map((p) => [p.id as string, (p.display_name as string | null) || 'ta moitié']));
 
   let sent = 0;
   for (const user of users) {
@@ -397,6 +408,19 @@ async function sendMeds(now = new Date()): Promise<number> {
     };
     for (const s of ((subs ?? []) as SubRow[]).filter((s) => s.user_id === user)) {
       if ((await push(s, payload)) === 'ok') sent++;
+    }
+    // Soutien : une seule notification, à l'heure de la prise (pas les relances).
+    if (dose.sent_count === 0) {
+      const fans = followers.filter((f) => f.user_id !== user && f.couple_id === coupleOf.get(user)).map((f) => f.user_id as string);
+      const info: Payload = {
+        title: `💊 Médicaments de ${nameOf2.get(user) ?? 'ta moitié'}`,
+        body: medFollowBody(dose),
+        url: '/medicament',
+        tag: `medf:${dose.id}`,
+      };
+      for (const s of ((subs ?? []) as SubRow[]).filter((s) => fans.includes(s.user_id))) {
+        if ((await push(s, info)) === 'ok') sent++;
+      }
     }
   }
   return sent;

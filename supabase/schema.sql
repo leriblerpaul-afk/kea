@@ -751,6 +751,8 @@ create policy "mon réglage" on public.med_settings
   using (user_id = auth.uid())
   with check (user_id = auth.uid() and public.is_couple_member(couple_id));
 grant select, insert, update on public.med_settings to authenticated;
+-- Soutien : être prévenu (sans pouvoir répondre) aux heures des prises de l'autre
+alter table public.med_settings add column if not exists follow boolean not null default false;
 
 -- Prises : créées par le serveur, validées par la personne (« pris » / « pas pris »)
 create table if not exists public.med_doses (
@@ -806,5 +808,24 @@ revoke all on function public.answer_med_dose(uuid, boolean) from public, anon;
 grant execute on function public.answer_med_dose(uuid, boolean) to authenticated;
 
 grant select on public.med_settings to service_role;
+grant select on public.profiles to service_role;
+
+-- Effacer son propre historique de prises
+create or replace function public.clear_my_med_doses()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  delete from public.med_doses where user_id = auth.uid();
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.clear_my_med_doses() from public, anon;
+grant execute on function public.clear_my_med_doses() to authenticated;
 grant select, insert, update on public.med_doses to service_role;
 grant select on public.shift_templates to service_role;
