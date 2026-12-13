@@ -19,6 +19,7 @@ export const MED_TIMES: { shift: Shift; label: string; times: [string, string] }
 
 export interface Dose {
   id: string;
+  user_id: string;
   day: string;
   slot: 1 | 2;
   shift: Shift;
@@ -27,7 +28,7 @@ export interface Dose {
   answered_at: string | null;
 }
 
-const COLUMNS = 'id, day, slot, shift, due_at, status, answered_at';
+const COLUMNS = 'id, user_id, day, slot, shift, due_at, status, answered_at';
 
 /** null : section 11 du script SQL pas encore lancée. */
 export async function getMedEnabled(userId: string): Promise<boolean | null> {
@@ -46,12 +47,13 @@ export async function getDose(id: string): Promise<Dose | null> {
   return (data as Dose | null) ?? null;
 }
 
-/** La prise en attente la plus récente (moins de 24 h). */
-export async function pendingDose(): Promise<Dose | null> {
+/** La prise en attente la plus récente de cette personne (moins de 24 h). */
+export async function pendingDose(userId: string): Promise<Dose | null> {
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data } = await supabase
     .from('med_doses')
     .select(COLUMNS)
+    .eq('user_id', userId)
     .eq('status', 'pending')
     .gte('due_at', since)
     .order('due_at', { ascending: false })
@@ -59,9 +61,22 @@ export async function pendingDose(): Promise<Dose | null> {
   return ((data ?? [])[0] as Dose | undefined) ?? null;
 }
 
-export async function recentDoses(days = 7): Promise<Dose[]> {
+/** Dernière prise de cette personne (moins de 16 h), quel que soit son état. */
+export async function latestDose(userId: string): Promise<Dose | null> {
+  const since = new Date(Date.now() - 16 * 3600_000).toISOString();
+  const { data } = await supabase
+    .from('med_doses')
+    .select(COLUMNS)
+    .eq('user_id', userId)
+    .gte('due_at', since)
+    .order('due_at', { ascending: false })
+    .limit(1);
+  return ((data ?? [])[0] as Dose | undefined) ?? null;
+}
+
+export async function recentDoses(userId: string, days = 7): Promise<Dose[]> {
   const since = new Date(Date.now() - days * 24 * 3600_000).toISOString();
-  const { data } = await supabase.from('med_doses').select(COLUMNS).gte('due_at', since).order('due_at', { ascending: false });
+  const { data } = await supabase.from('med_doses').select(COLUMNS).eq('user_id', userId).gte('due_at', since).order('due_at', { ascending: false });
   return (data ?? []) as Dose[];
 }
 

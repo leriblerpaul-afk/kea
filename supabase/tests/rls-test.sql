@@ -93,6 +93,13 @@ select count(*) as prises_alice from public.med_doses where status = 'pending';
 \set ON_ERROR_STOP 0
 select token from public.med_doses;
 \set ON_ERROR_STOP 1
+-- Bob voit la prise d'Alice mais ne peut pas y répondre
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select count(*) as prises_vues_par_bob from public.med_doses;
+\set ON_ERROR_STOP 0
+select public.answer_med_dose('22222222-2222-2222-2222-222222222222', true);
+\set ON_ERROR_STOP 1
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select public.answer_med_dose('22222222-2222-2222-2222-222222222222', false) as reponse_alice;
 select count(*) as reglages_alice from public.med_settings where enabled;
 reset role;
