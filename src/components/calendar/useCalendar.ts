@@ -4,6 +4,7 @@ import { categories, eventsBetween, shiftTemplates } from '@/data/calendar';
 import { useLiveQuery } from '@/data/hooks';
 import type { CalendarEvent, EventCategory, ShiftTemplate } from '@/data/tables';
 import { eventDayKeys, type DateKey } from '@/lib/dates';
+import { isTahiti, TAHITI } from '@/lib/tahiti';
 import { useAuth } from '@/providers/AuthProvider';
 import { readableTextOn } from '@/theme/contrast';
 
@@ -28,7 +29,9 @@ export function useCalendarData(from: Date, to: Date): CalendarData {
   );
   return useMemo(() => {
     const byDay = new Map<DateKey, CalendarEvent[]>();
-    for (const e of events) {
+    // Les échéances de Tahiti après les vrais événements : elles ne doivent jamais les cacher dans la grille.
+    const ordered = [...events].sort((a, b) => Number(isTahiti(a)) - Number(isTahiti(b)));
+    for (const e of ordered) {
       for (const k of eventDayKeys(e.start_at, e.end_at)) {
         const list = byDay.get(k);
         if (list) list.push(e);
@@ -44,8 +47,9 @@ export function useCalendarData(from: Date, to: Date): CalendarData {
 
 export const shiftKey = (templateId: string) => `shift:${templateId}`;
 
-/** Couleur d'un événement : celle de son créneau type, sinon de sa catégorie. */
+/** Couleur d'un événement : Tahiti à part, sinon celle de son créneau type, puis de sa catégorie. */
 export function eventColors(e: CalendarEvent, categoryById: Map<string, EventCategory>, fallback: string) {
+  if (isTahiti(e)) return { bg: TAHITI.bg, fg: TAHITI.fg };
   const bg =
     (e.shift_template_id && categoryById.get(shiftKey(e.shift_template_id))?.color) ||
     (e.category_id && categoryById.get(e.category_id)?.color) ||

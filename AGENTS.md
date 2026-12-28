@@ -27,6 +27,9 @@ Interface entièrement en français.
 - La logique se teste sans téléphone : SQLite de Node (`src/data/__tests__/support/helpers.ts`),
   SQL avec Postgres local (`supabase/tests/`).
 
+- Échéances de Tahiti : l'app Tere (dépôt `tere`) écrit elle-même des lignes dans `events`, reconnues par
+  `batch_id = TAHITI_LOT` (`src/lib/tahiti.ts`). Tandem les affiche en lecture seule, ne jamais changer cette valeur.
+
 ## Commandes
 
 ```bash

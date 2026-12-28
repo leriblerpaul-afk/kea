@@ -3,11 +3,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import type { CalendarEvent, EventCategory } from '@/data/tables';
 import { addDays, layoutDay, sameDay, startOfDay, toKey, WEEKDAYS_SHORT, weekdayIndex, type DateKey } from '@/lib/dates';
+import { isTahiti } from '@/lib/tahiti';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 
 import { Avatar } from '../Avatar';
 import { Text } from '../ui/Text';
+import { Fleurs } from './Fleurs';
 import { layoutSpans } from './spans';
 import { eventColors } from './useCalendar';
 
@@ -116,7 +118,9 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                     flex: 1,
                     justifyContent: 'center',
                     backgroundColor: bg,
-                    paddingHorizontal: 4,
+                    overflow: 'hidden',
+                    paddingLeft: 4,
+                    paddingRight: single && isTahiti(e) ? 42 : 4,
                     borderTopLeftRadius: before ? 0 : 6,
                     borderBottomLeftRadius: before ? 0 : 6,
                     borderTopRightRadius: after ? 0 : 6,
@@ -125,6 +129,7 @@ export function TimeGrid({ days, byDay, categoryById, members, onPressEvent, onP
                   <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ color: fg, fontSize: 11, fontWeight: '600' }}>
                     {e.title}
                   </Text>
+                  {single && isTahiti(e) ? <Fleurs height={ALL_DAY_ROW - 2} count={2} /> : null}
                 </View>
               </Pressable>
             );

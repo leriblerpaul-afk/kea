@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EcheanceTahiti } from '@/components/calendar/EcheanceTahiti';
 import { useMembers } from '@/components/calendar/useCalendar';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
@@ -22,6 +23,7 @@ import { addDays, allDayRange, formatLongDate, fromKey, startOfDay, toKey } from
 import { newId } from '@/lib/id';
 import { getDefaultReminders } from '@/lib/reminderPrefs';
 import { parseReminders, serializeReminders } from '@/lib/reminders';
+import { isTahiti } from '@/lib/tahiti';
 import { readableTextOn } from '@/theme/contrast';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
@@ -131,7 +133,7 @@ export default function EvenementScreen() {
       await store.remove('events', [original.id]);
       router.back();
     };
-    if (original.batch_id) {
+    if (original.batch_id && !isTahiti(original)) {
       Alert.alert('Supprimer ce créneau ?', 'Il fait partie d’une saisie en masse.', [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Ce créneau seulement', style: 'destructive', onPress: removeOne },
@@ -154,6 +156,7 @@ export default function EvenementScreen() {
   }
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: c.background }} />;
+  if (original && isTahiti(original)) return <EcheanceTahiti event={original} onRemove={confirmDelete} />;
   const author = original?.created_by ? members.get(original.created_by) : meId ? members.get(meId) : undefined;
 
   return (
