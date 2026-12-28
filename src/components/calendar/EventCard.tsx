@@ -3,12 +3,14 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import type { CalendarEvent, EventCategory } from '@/data/tables';
 import { formatTime, sameDay } from '@/lib/dates';
+import { isTahiti, TAHITI } from '@/lib/tahiti';
 import { useColors } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 
 import { Avatar } from '../Avatar';
 import { Icon } from '../Icon';
 import { Text } from '../ui/Text';
+import { Fleurs } from './Fleurs';
 import { eventColors, shiftKey } from './useCalendar';
 
 interface EventCardProps {
@@ -36,7 +38,9 @@ export function EventCard({ event, day, categoryById, author, index = 0, onPress
   const cat =
     (event.shift_template_id && categoryById.get(shiftKey(event.shift_template_id))) ||
     (event.category_id ? categoryById.get(event.category_id) : undefined);
-  const time = timeLabel(event, day);
+  const tahiti = isTahiti(event);
+  const time = tahiti ? 'À faire au plus tard ce jour' : timeLabel(event, day);
+  const ink = tahiti ? { color: TAHITI.fg } : undefined;
   return (
     <Animated.View entering={FadeInDown.delay(index * 40).duration(250)}>
       <Pressable
@@ -49,18 +53,20 @@ export function EventCard({ event, day, categoryById, author, index = 0, onPress
           gap: spacing.md,
           padding: spacing.md,
           borderRadius: radius.md,
-          backgroundColor: c.surface,
+          backgroundColor: tahiti ? TAHITI.bg : c.surface,
+          overflow: 'hidden',
           opacity: pressed ? 0.8 : 1,
           borderWidth: 1,
-          borderColor: c.border,
+          borderColor: tahiti ? TAHITI.bg : c.border,
         })}>
-        <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: bg }} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="label" numberOfLines={2}>
+        {tahiti ? <Fleurs height={58} count={2} /> : null}
+        <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: tahiti ? TAHITI.fleur : bg }} />
+        <View style={{ flex: 1, gap: 2, paddingRight: tahiti ? 104 : 0 }}>
+          <Text variant="label" numberOfLines={2} style={ink}>
             {event.title}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="muted" style={ink}>
               {time}
             </Text>
             {cat ? (
@@ -76,7 +82,7 @@ export function EventCard({ event, day, categoryById, author, index = 0, onPress
             {event.wish_id ? <Icon name="link" size={14} color={c.textMuted} /> : null}
           </View>
         </View>
-        {author ? <Avatar name={author.name} url={author.avatar} size={26} /> : null}
+        {author && !tahiti ? <Avatar name={author.name} url={author.avatar} size={26} /> : null}
       </Pressable>
     </Animated.View>
   );
